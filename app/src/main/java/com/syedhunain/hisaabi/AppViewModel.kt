@@ -223,7 +223,11 @@ class AppViewModel(private val app: Application) : AndroidViewModel(app) {
             cloudBusy = true
             try {
                 val d = BackupJson.decode(GoogleDrive.download(token, info.id))
-                dao.replaceAll(d.books, d.khatas, d.txns, d.cash, prefs.business)
+                // Bill photos are not in the backup: forget names whose file is not on this phone.
+                val txns = d.txns.map { t ->
+                    if (t.photo.isNotBlank() && !Photos.file(app, t.photo).exists()) t.copy(photo = "") else t
+                }
+                dao.replaceAll(d.books, d.khatas, txns, d.cash, prefs.business)
                 selectBook(d.books.firstOrNull()?.id ?: 1L)
                 onDone(BackupResult.OK)
             } catch (e: Exception) {
