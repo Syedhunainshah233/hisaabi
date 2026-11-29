@@ -288,7 +288,7 @@ class Str(val romanUrdu: Boolean) {
         "RENT" -> t("Rent", "Kiraya")
         "BILLS" -> t("Electricity / bills", "Bijli / Bill")
         "SALARY" -> t("Salary", "Tankhwah")
-        "TRANSPORT" -> t("Transport", "Transport / Kiraya gaari")
+        "TRANSPORT" -> t("Transport", "Transport / Gaari")
         "FOOD" -> t("Food / tea", "Khana / Chai")
         else -> t("Other", "Doosra")
     }

@@ -174,10 +174,13 @@ fun CashbookScreen(
                 ) {
                     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         Text(s.cashInHand, fontSize = 13.sp, color = Brand.Mint)
-                        AnimatedMoney(
-                            inHand, cur, MaterialTheme.typography.titleLarge.copy(fontSize = 26.sp),
-                            if (inHand >= 0) Brand.GoldLight else Color(0xFFFFB4B6),
-                        )
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            val color = if (inHand >= 0) Brand.GoldLight else Color(0xFFFFB4B6)
+                            if (inHand < 0) {
+                                Text("– ", style = MaterialTheme.typography.titleLarge.copy(fontSize = 26.sp), color = color)
+                            }
+                            AnimatedMoney(inHand, cur, MaterialTheme.typography.titleLarge.copy(fontSize = 26.sp), color)
+                        }
                     }
                     HorizontalDivider(color = Brand.Ivory.copy(alpha = 0.2f))
                     Row {
@@ -202,20 +205,15 @@ fun CashbookScreen(
                     )
                 }
             }
-            itemsIndexed(dayEntries, key = { _, e -> e.id }) { index, e ->
-                val first = index == 0
-                val last = index == dayEntries.lastIndex
-                val shape = RoundedCornerShape(
-                    topStart = if (first) 16.dp else 0.dp, topEnd = if (first) 16.dp else 0.dp,
-                    bottomStart = if (last) 16.dp else 0.dp, bottomEnd = if (last) 16.dp else 0.dp,
-                )
-                Box(Modifier.animateItem()) {
-                    Column(
-                        Modifier
-                            .padding(horizontal = 16.dp)
-                            .clip(shape)
-                            .background(MaterialTheme.colorScheme.surface)
-                    ) {
+            if (dayEntries.isNotEmpty()) item(key = "entries") {
+                // One block so the rows join into a single card (LazyColumn spacing would split them).
+                Column(
+                    Modifier
+                        .padding(horizontal = 16.dp)
+                        .clip(RoundedCornerShape(16.dp))
+                        .background(MaterialTheme.colorScheme.surface)
+                ) {
+                    dayEntries.forEachIndexed { index, e ->
                         Row(
                             Modifier
                                 .fillMaxWidth()
@@ -239,7 +237,7 @@ fun CashbookScreen(
                                 fontWeight = FontWeight.SemiBold, fontSize = 15.sp,
                             )
                         }
-                        if (!last) HorizontalDivider(color = ext.divider)
+                        if (index != dayEntries.lastIndex) HorizontalDivider(color = ext.divider)
                     }
                 }
             }

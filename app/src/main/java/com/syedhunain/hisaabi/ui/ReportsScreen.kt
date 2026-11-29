@@ -215,43 +215,40 @@ fun ReportsScreen(vm: AppViewModel, onOpenKhata: (Long) -> Unit, bottomBar: @Com
                     )
                 }
             }
-            itemsIndexed(inPeriod, key = { _, t -> t.id }) { index, t ->
-                val first = index == 0
-                val last = index == inPeriod.lastIndex
-                val shape = RoundedCornerShape(
-                    topStart = if (first) 16.dp else 0.dp, topEnd = if (first) 16.dp else 0.dp,
-                    bottomStart = if (last) 16.dp else 0.dp, bottomEnd = if (last) 16.dp else 0.dp,
-                )
+            if (inPeriod.isNotEmpty()) item(key = "entries") {
+                // One block so the rows join into a single card (LazyColumn spacing would split them).
                 Column(
                     Modifier
                         .padding(horizontal = 16.dp)
-                        .clip(shape)
+                        .clip(RoundedCornerShape(16.dp))
                         .background(MaterialTheme.colorScheme.surface)
                 ) {
-                    Row(
-                        Modifier
-                            .fillMaxWidth()
-                            .bounceClick { onOpenKhata(t.khataId) }
-                            .padding(horizontal = 16.dp, vertical = 12.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Column(Modifier.weight(1f)) {
+                    inPeriod.forEachIndexed { index, t ->
+                        Row(
+                            Modifier
+                                .fillMaxWidth()
+                                .bounceClick { onOpenKhata(t.khataId) }
+                                .padding(horizontal = 16.dp, vertical = 12.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Column(Modifier.weight(1f)) {
+                                Text(
+                                    names[t.khataId] ?: "—", fontSize = 15.sp, fontWeight = FontWeight.Medium,
+                                    maxLines = 1, overflow = TextOverflow.Ellipsis,
+                                )
+                                Text(
+                                    (if (t.note.isNotBlank()) t.note + " · " else "") + Fmt.dateTimeShort(t.date),
+                                    fontSize = 12.sp, color = ext.muted, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                                )
+                            }
                             Text(
-                                names[t.khataId] ?: "—", fontSize = 15.sp, fontWeight = FontWeight.Medium,
-                                maxLines = 1, overflow = TextOverflow.Ellipsis,
-                            )
-                            Text(
-                                (if (t.note.isNotBlank()) t.note + " · " else "") + Fmt.dateTimeShort(t.date),
-                                fontSize = 12.sp, color = ext.muted, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                                (if (t.gave) "− " else "+ ") + Fmt.money(t.amount, cur),
+                                color = if (t.gave) ext.red else ext.green,
+                                fontWeight = FontWeight.SemiBold, fontSize = 15.sp,
                             )
                         }
-                        Text(
-                            (if (t.gave) "− " else "+ ") + Fmt.money(t.amount, cur),
-                            color = if (t.gave) ext.red else ext.green,
-                            fontWeight = FontWeight.SemiBold, fontSize = 15.sp,
-                        )
+                        if (index != inPeriod.lastIndex) HorizontalDivider(color = ext.divider)
                     }
-                    if (!last) HorizontalDivider(color = ext.divider)
                 }
             }
         }

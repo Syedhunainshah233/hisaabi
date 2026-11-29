@@ -5,7 +5,9 @@ import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.click
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -46,11 +48,16 @@ abstract class ShotsBase {
     protected fun click(text: String) {
         rule.waitForIdle()
         val merged = rule.onAllNodesWithText(text)
+        // Tap near the left edge: on small screens the floating "New Ledger" button can cover
+        // the middle/right of a list row.
+        val tap: androidx.compose.ui.test.TouchInjectionScope.() -> Unit = {
+            click(androidx.compose.ui.geometry.Offset(width * 0.12f, height / 2f))
+        }
         if (merged.fetchSemanticsNodes().isNotEmpty()) {
-            merged[0].performClick()
+            merged[0].performTouchInput(tap)
         } else {
             // Some buttons (e.g. the FAB) keep their label in the unmerged tree.
-            rule.onAllNodesWithText(text, useUnmergedTree = true)[0].performClick()
+            rule.onAllNodesWithText(text, useUnmergedTree = true)[0].performTouchInput(tap)
         }
         rule.waitForIdle()
     }
