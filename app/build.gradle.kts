@@ -110,7 +110,8 @@ dependencies {
     implementation("com.google.android.gms:play-services-auth:21.2.0")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-play-services:1.9.0")
     implementation("com.google.android.gms:play-services-ads:24.0.0")
-    // Unity Ads as an AdMob mediation source (set up in the AdMob console, no ad code changes)
+    // Unity Ads as an AdMob mediation source. Game ID and placements are set in the AdMob
+    // console (Mediation), not in the app.
     implementation("com.unity3d.ads:unity-ads:4.13.1")
     implementation("com.google.ads.mediation:unity:4.13.1.0")
     implementation("com.google.android.ump:user-messaging-platform:3.1.0")
