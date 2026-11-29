@@ -1,0 +1,36 @@
+package com.syedhunain.hisaabi
+
+import com.syedhunain.hisaabi.util.Calc
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Test
+
+class CalcTest {
+    @Test
+    fun sums() {
+        assertEquals(750L, Calc.eval("500+250"))
+        assertEquals(1000L, Calc.eval("500+250×2"))
+        assertEquals(200L, Calc.eval("1000÷5"))
+        assertEquals(333L, Calc.eval("1000÷3"))
+        assertEquals(400L, Calc.eval("500-100"))
+        assertEquals(500L, Calc.eval("500+"))
+        assertEquals(12000L, Calc.eval("12000"))
+    }
+
+    @Test
+    fun bad() {
+        assertNull(Calc.eval(""))
+        assertNull(Calc.eval("5÷0"))
+        assertNull(Calc.eval("100-500"))
+    }
+
+    @Test
+    fun cleaning() {
+        assertEquals("500+250", Calc.clean("500+250"))
+        assertEquals("5×2", Calc.clean("5*2"))
+        assertEquals("5÷2", Calc.clean("5/2"))
+        assertEquals("5-2", Calc.clean("5+-2"))
+        assertEquals("12", Calc.clean("+012"))
+        assertEquals("100+5", Calc.press("100", '+') + "5")
+    }
+}

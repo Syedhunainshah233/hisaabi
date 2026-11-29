@@ -21,14 +21,18 @@ class StoreScreenshots : ShotsBase() {
         fun n(roman: String, english: String) = if (ur) roman else english
         // Other test classes may have left rows in the same database file: start clean.
         kotlinx.coroutines.runBlocking {
-            AppDatabase.get(rule.activity).dao().replaceAll(emptyList(), emptyList())
+            AppDatabase.get(rule.activity).dao().replaceAll(emptyList(), emptyList(), emptyList(), emptyList())
         }
         rule.waitUntil(15_000) { vm.khatas.value.isEmpty() && vm.txns.value.isEmpty() }
         val now = System.currentTimeMillis()
         val day = 86_400_000L
         ui {
             vm.prefs.markWelcomeSeen()
-            vm.prefs.updateBusiness("Raza General Store")
+            vm.renameBook(1L, "Raza General Store")
+            vm.saveCash(null, 18500, true, "SALE", n("Din ki bikri", "Day's sales"), now - 2 * 3_600_000L)
+            vm.saveCash(null, 4000, false, "STOCK", n("Doodh ka maal", "Milk stock"), now - 3 * 3_600_000L)
+            vm.saveCash(null, 1200, false, "BILLS", n("Bijli ka bill", "Electricity bill"), now - 4 * 3_600_000L)
+            vm.saveCash(null, 300, false, "FOOD", n("Chai", "Tea"), now - 5 * 3_600_000L)
             vm.saveKhata(null, "Ahmed Raza", "0300 1234567", Khata.TYPE_CUSTOMER, "", "", 3000, true) { id ->
                 vm.saveTxn(null, id, 6000, true, n("Saman — 2 cartons", "Goods — 2 cartons"), now - 5 * day)
                 vm.saveTxn(null, id, 2500, false, n("Cash wapsi", "Cash returned"), now - 2 * day)
@@ -76,6 +80,8 @@ class StoreScreenshots : ShotsBase() {
         shot("${p}_03_entry")
         back()
         back()
+        click(s.tabCashbook)
+        shot("${p}_09_cashbook")
         click(s.tabReports)
         shot("${p}_04_reports")
         click(s.tabKhatay)

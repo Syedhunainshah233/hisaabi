@@ -2,7 +2,7 @@ name: Build Hisaabi APK
 
 on:
   push:
-    branches: [ main ]
+    branches: [ main, dev ]
     paths-ignore: [ 'docs/**', 'README.md' ]
   workflow_dispatch:
 
@@ -49,6 +49,7 @@ jobs:
           path: out/
 
       - name: Publish download link
+        if: github.ref == 'refs/heads/main'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -79,7 +80,10 @@ jobs:
       - name: Run screen tests
         id: tests
         continue-on-error: true
-        run: chmod +x gradlew && ./gradlew :app:testDebugUnitTest --stacktrace
+        run: |
+          chmod +x gradlew
+          set -o pipefail
+          ./gradlew :app:testDebugUnitTest --stacktrace 2>&1 | tee /tmp/test-output.log
 
       - name: Save screenshots and test report to the 'screenshots' branch
         if: always()
@@ -89,12 +93,15 @@ jobs:
           cp -r app/build/reports/tests/testDebugUnitTest/. /tmp/out/report/ 2>/dev/null || true
           cp -r app/build/test-results/testDebugUnitTest/. /tmp/out/report/xml/ 2>/dev/null || true
           echo "tests: ${{ steps.tests.outcome }} @ ${GITHUB_SHA::7}" > /tmp/out/STATUS.txt
+          tail -c 200000 /tmp/test-output.log > /tmp/out/test-output.log 2>/dev/null || true
+          BRANCH=screenshots
+          if [ "$GITHUB_REF" != "refs/heads/main" ]; then BRANCH="screenshots-${GITHUB_REF_NAME}"; fi
           git config user.name "hisaabi-bot"
           git config user.email "actions@users.noreply.github.com"
-          git checkout --orphan screenshots
+          git checkout --orphan "$BRANCH"
           git rm -rfq . || true
           find . -mindepth 1 -maxdepth 1 ! -name .git -exec rm -rf {} +
           cp -r /tmp/out/. .
           git add -A
           git commit -qm "Screenshots for ${GITHUB_SHA::7}"
-          git push -f origin screenshots
+          git push -f origin "$BRANCH"

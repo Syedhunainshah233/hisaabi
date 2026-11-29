@@ -131,10 +131,41 @@ abstract class ShotsBase {
         rule.waitForIdle()
         shot("${tag}_08_khata_after_save")
 
+        if (full) {
+            // Due date pill, PDF date options, calculator.
+            click(s.pdfStatement)
+            shot("${tag}_08a_pdf_options")
+            click(s.cancel)
+            click(s.got)
+            val f2 = rule.onAllNodes(hasSetTextAction())
+            f2[0].performTextInput("500+250")
+            shot("${tag}_08b_entry_calculator")
+            back()
+        }
+
         back()
         click(s.newKhata)
         shot("${tag}_09_new_khata_form")
         back()
+
+        click(s.tabCashbook)
+        shot("${tag}_09a_cashbook")
+        click(s.cashOut)
+        rule.onAllNodes(hasSetTextAction())[0].performTextInput("1200")
+        shot("${tag}_09b_cash_form")
+        click(s.catLabel("BILLS"))
+        click(s.save)
+        shot("${tag}_09c_cashbook_after")
+
+        if (full) {
+            click(s.tabKhatay)
+            click(s.typeSuppliers)
+            shot("${tag}_09d_home_suppliers")
+            click(s.typeAll)
+            click(s.bookLabel(vm.currentBook.value?.name ?: ""))
+            shot("${tag}_09e_business_switcher")
+            click(s.close)
+        }
 
         click(s.tabReports)
         shot("${tag}_10_reports")

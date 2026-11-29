@@ -88,6 +88,7 @@ fun KhataFormScreen(
     khataId: Long?,
     onBack: () -> Unit,
     onSaved: (Long, Boolean) -> Unit,
+    initialType: String? = null,
 ) {
     val s = LocalStr.current
     val ext = LocalExt.current
@@ -98,7 +99,7 @@ fun KhataFormScreen(
 
     var name by rememberSaveable { mutableStateOf("") }
     var phone by rememberSaveable { mutableStateOf("") }
-    var type by rememberSaveable { mutableStateOf(Khata.TYPE_CUSTOMER) }
+    var type by rememberSaveable { mutableStateOf(initialType ?: Khata.TYPE_CUSTOMER) }
     var address by rememberSaveable { mutableStateOf("") }
     var note by rememberSaveable { mutableStateOf("") }
     var openingText by rememberSaveable { mutableStateOf("") }

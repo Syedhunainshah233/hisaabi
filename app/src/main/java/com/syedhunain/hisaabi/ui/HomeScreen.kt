@@ -6,6 +6,8 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -22,6 +24,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.ExtendedFloatingActionButton
@@ -39,6 +42,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -50,6 +54,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.syedhunain.hisaabi.AppViewModel
 import com.syedhunain.hisaabi.KhataItem
+import com.syedhunain.hisaabi.data.Khata
+import java.time.LocalDate
 import com.syedhunain.hisaabi.util.BannerAd
 import com.syedhunain.hisaabi.util.NativeAdRow
 
@@ -57,7 +63,7 @@ import com.syedhunain.hisaabi.util.NativeAdRow
 fun HomeScreen(
     vm: AppViewModel,
     onOpen: (Long) -> Unit,
-    onNew: () -> Unit,
+    onNew: (type: String?) -> Unit,
     bottomBar: @Composable () -> Unit,
 ) {
     val s = LocalStr.current
@@ -68,12 +74,35 @@ fun HomeScreen(
     var searching by rememberSaveable { mutableStateOf(false) }
     var query by rememberSaveable { mutableStateOf("") }
     var filter by rememberSaveable { mutableIntStateOf(0) }
+    var typeTab by rememberSaveable { mutableIntStateOf(0) }
+    var switchBook by remember { mutableStateOf(false) }
+    val book by vm.currentBook.collectAsState()
 
-    val totalGet = all.filter { it.balance > 0 }.sumOf { it.balance }
-    val totalGive = all.filter { it.balance < 0 }.sumOf { -it.balance }
+    if (switchBook) {
+        BookSwitcher(vm, onDismiss = { switchBook = false })
+    }
+
+    // Customers / Suppliers / Others tabs.
+    val ofType = all.filter { item ->
+        when (typeTab) {
+            1 -> item.khata.type == Khata.TYPE_CUSTOMER
+            2 -> item.khata.type == Khata.TYPE_SUPPLIER
+            3 -> item.khata.type == Khata.TYPE_FRIEND || item.khata.type == Khata.TYPE_PERSONAL
+            else -> true
+        }
+    }
+    val newType = when (typeTab) {
+        1 -> Khata.TYPE_CUSTOMER
+        2 -> Khata.TYPE_SUPPLIER
+        3 -> Khata.TYPE_FRIEND
+        else -> null
+    }
+
+    val totalGet = ofType.filter { it.balance > 0 }.sumOf { it.balance }
+    val totalGive = ofType.filter { it.balance < 0 }.sumOf { -it.balance }
 
     val qDigits = query.filter { it.isDigit() }
-    val shown = all.filter { item ->
+    val shown = ofType.filter { item ->
         val matchesQuery = query.isBlank() ||
             item.khata.name.contains(query.trim(), ignoreCase = true) ||
             (qDigits.isNotEmpty() && item.khata.phone.filter { it.isDigit() }.contains(qDigits))
@@ -95,7 +124,7 @@ fun HomeScreen(
         },
         floatingActionButton = {
             ExtendedFloatingActionButton(
-                onClick = onNew,
+                onClick = { onNew(newType) },
                 containerColor = Brand.Emerald,
                 contentColor = Brand.Ivory,
                 icon = { Icon(Icons.Filled.Add, contentDescription = null, tint = Brand.GoldLight) },
@@ -119,7 +148,26 @@ fun HomeScreen(
                 ) {
                     Logo(size = 40.dp, corner = 10.dp)
                     Spacer(Modifier.width(12.dp))
-                    Text("Hisaabi", style = MaterialTheme.typography.headlineSmall, modifier = Modifier.weight(1f))
+                    Column(Modifier.weight(1f)) {
+                        Text("Hisaabi", style = MaterialTheme.typography.headlineSmall)
+                        Row(
+                            Modifier
+                                .clip(RoundedCornerShape(8.dp))
+                                .clickable { switchBook = true }
+                                .padding(end = 4.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(
+                                s.bookLabel(book?.name ?: ""),
+                                fontSize = 13.sp, color = MaterialTheme.colorScheme.primary,
+                                fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                            )
+                            Icon(
+                                Icons.Filled.ArrowDropDown, contentDescription = s.switchBusiness,
+                                tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(20.dp),
+                            )
+                        }
+                    }
                     IconButton(onClick = {
                         searching = !searching
                         if (!searching) query = ""
@@ -152,6 +200,17 @@ fun HomeScreen(
                 }
             }
 
+            item(key = "types") {
+                Segmented(
+                    options = listOf(s.typeAll, s.typeCustomers, s.typeSuppliers, s.typeOthers),
+                    selected = typeTab,
+                    onSelect = { typeTab = it },
+                    modifier = Modifier
+                        .padding(horizontal = 16.dp, vertical = 4.dp)
+                        .fillMaxWidth(),
+                )
+            }
+
             item(key = "summary") {
                 SummaryCard(totalGet, totalGive, cur)
             }
@@ -161,7 +220,7 @@ fun HomeScreen(
                     modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 8.dp),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    listOf("${s.filterAll} (${all.size})", s.filterGet, s.filterGive).forEachIndexed { i, label ->
+                    listOf("${s.filterAll} (${ofType.size})", s.filterGet, s.filterGive).forEachIndexed { i, label ->
                         FilterChip(
                             selected = filter == i,
                             onClick = { filter = i },
@@ -178,7 +237,7 @@ fun HomeScreen(
 
             if (shown.isEmpty()) {
                 item(key = "empty") {
-                    EmptyState(if (all.isEmpty()) s.emptyHome else s.noResults)
+                    EmptyState(if (ofType.isEmpty() && query.isBlank()) s.emptyHome else s.noResults)
                 }
             }
 
@@ -288,10 +347,18 @@ private fun KhataRow(item: KhataItem, currency: String, first: Boolean, last: Bo
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
+                val due = item.khata.dueDate?.takeIf { item.balance != 0L }
+                val today = Fmt.dayStart(LocalDate.now())
                 Text(
-                    Fmt.relative(item.lastActivity, s),
+                    when {
+                        due == null -> Fmt.relative(item.lastActivity, s)
+                        due < today -> s.overdue(Fmt.date(due))
+                        due < today + 86_400_000L -> s.dueToday
+                        else -> s.dueOn(Fmt.date(due))
+                    },
                     fontSize = 13.sp,
-                    color = ext.muted,
+                    color = if (due != null && due < today + 86_400_000L) ext.red else ext.muted,
+                    fontWeight = if (due != null) FontWeight.Medium else FontWeight.Normal,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )

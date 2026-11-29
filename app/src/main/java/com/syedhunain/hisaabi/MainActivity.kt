@@ -1,7 +1,7 @@
 package com.syedhunain.hisaabi
 
+import android.content.Intent
 import android.os.Bundle
-import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -18,6 +18,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.remember
@@ -25,8 +26,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.core.view.WindowCompat
+import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.lifecycleScope
 import com.syedhunain.hisaabi.ui.BottomNav
+import com.syedhunain.hisaabi.ui.CashFormScreen
+import com.syedhunain.hisaabi.ui.CashbookScreen
 import com.syedhunain.hisaabi.ui.EntryScreen
 import com.syedhunain.hisaabi.ui.HisaabiTheme
 import com.syedhunain.hisaabi.ui.HomeScreen
@@ -42,19 +46,24 @@ import com.syedhunain.hisaabi.ui.Tab
 import com.syedhunain.hisaabi.ui.WelcomeScreen
 import com.syedhunain.hisaabi.ui.findActivity
 import com.syedhunain.hisaabi.util.Ads
+import com.syedhunain.hisaabi.util.Bio
 import com.syedhunain.hisaabi.util.GoogleDrive
+import com.syedhunain.hisaabi.util.Reminders
 import kotlinx.coroutines.launch
 
 sealed interface Screen {
     data object Home : Screen
+    data object Cashbook : Screen
     data object Reports : Screen
     data object Settings : Screen
     data class KhataDetail(val id: Long) : Screen
-    data class KhataForm(val id: Long?) : Screen
+    data class KhataForm(val id: Long?, val type: String? = null) : Screen
+    data class CashForm(val isIn: Boolean, val id: Long?) : Screen
     data class EntryForm(val khataId: Long, val gave: Boolean, val txnId: Long?) : Screen
 }
 
-class MainActivity : ComponentActivity() {
+// FragmentActivity (not ComponentActivity) so the fingerprint prompt can be shown.
+class MainActivity : FragmentActivity() {
     internal val vm: AppViewModel by viewModels()
     private var coldStart = false
 
@@ -76,6 +85,22 @@ class MainActivity : ComponentActivity() {
             }
         }
         Ads.start(this, vm.prefs)
+        if (!Ads.isRobolectric) Reminders.schedule(this)
+        readOpenRequest(intent)
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        readOpenRequest(intent)
+    }
+
+    /** A due-date notification asks to open one khata. */
+    private fun readOpenRequest(intent: Intent?) {
+        val id = intent?.getLongExtra(Reminders.EXTRA_KHATA, -1L) ?: -1L
+        if (id > 0) {
+            vm.openKhataRequest = id
+            intent?.removeExtra(Reminders.EXTRA_KHATA)
+        }
     }
 
     override fun onStart() {
@@ -134,8 +159,15 @@ fun App(vm: AppViewModel) {
         }
     }
 
+    val ctx = LocalContext.current
     if (locked) {
-        LockScreen(check = { vm.prefs.checkPin(it) }, onUnlocked = { vm.unlocked = true })
+        val act = ctx.findActivity() as? FragmentActivity
+        val str = LocalStr.current
+        val bio: (() -> Unit)? =
+            if (vm.prefs.biometric && act != null && Bio.available(ctx)) {
+                { Bio.prompt(act, str) { vm.unlocked = true } }
+            } else null
+        LockScreen(check = { vm.prefs.checkPin(it) }, onUnlocked = { vm.unlocked = true }, onBio = bio)
         return
     }
     if (welcome) {
@@ -143,7 +175,7 @@ fun App(vm: AppViewModel) {
         return
     }
 
-    val activity = LocalContext.current.findActivity()
+    val activity = ctx.findActivity()
 
     fun push(s: Screen) {
         stack.add(s)
@@ -160,6 +192,7 @@ fun App(vm: AppViewModel) {
     fun tab(t: Tab) {
         val target = when (t) {
             Tab.KHATAY -> Screen.Home
+            Tab.CASHBOOK -> Screen.Cashbook
             Tab.REPORTS -> Screen.Reports
             Tab.SETTINGS -> Screen.Settings
         }
@@ -172,6 +205,21 @@ fun App(vm: AppViewModel) {
     }
 
     RestoreDialog(vm)
+
+    // Opened from a due-date notification: show that khata (switching business if needed).
+    val openRequest = vm.openKhataRequest
+    LaunchedEffect(openRequest) {
+        if (openRequest != null) {
+            vm.openKhataRequest = null
+            val book = vm.bookOfKhata(openRequest)
+            if (book != null) {
+                if (book != vm.currentBookId) vm.selectBook(book)
+                stack.clear()
+                stack.add(Screen.Home)
+                stack.add(Screen.KhataDetail(openRequest))
+            }
+        }
+    }
 
     AnimatedContent(
         targetState = current to depth,
@@ -192,8 +240,24 @@ fun App(vm: AppViewModel) {
             Screen.Home -> HomeScreen(
                 vm = vm,
                 onOpen = { push(Screen.KhataDetail(it)) },
-                onNew = { push(Screen.KhataForm(null)) },
+                onNew = { type -> push(Screen.KhataForm(null, type)) },
                 bottomBar = { BottomNav(Tab.KHATAY) { tab(it) } },
+            )
+            Screen.Cashbook -> CashbookScreen(
+                vm = vm,
+                onAdd = { isIn -> push(Screen.CashForm(isIn, null)) },
+                onOpen = { e -> push(Screen.CashForm(e.isIn, e.id)) },
+                bottomBar = { BottomNav(Tab.CASHBOOK) { tab(it) } },
+            )
+            is Screen.CashForm -> CashFormScreen(
+                vm = vm,
+                initialIn = screen.isIn,
+                entryId = screen.id,
+                onBack = { pop() },
+                onSaved = {
+                    pop()
+                    Ads.onBreak(activity, vm.prefs, "entry", every = 4)
+                },
             )
             Screen.Reports -> ReportsScreen(
                 vm = vm,
@@ -214,6 +278,7 @@ fun App(vm: AppViewModel) {
             is Screen.KhataForm -> KhataFormScreen(
                 vm = vm,
                 khataId = screen.id,
+                initialType = screen.type,
                 onBack = { pop() },
                 onSaved = { id, isNew ->
                     if (isNew) {

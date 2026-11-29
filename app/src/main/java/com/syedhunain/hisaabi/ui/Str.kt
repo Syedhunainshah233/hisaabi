@@ -202,6 +202,106 @@ class Str(val romanUrdu: Boolean) {
     val wrongPin get() = t("Wrong PIN, try again", "Ghalat PIN, dobara koshish karein")
     val deleteDigit get() = t("Delete digit", "Aakhri hindsa mitayein")
 
+    // Tabs (1.2)
+    val tabCashbook get() = t("Cashbook", "Cashbook")
+
+    // Customer / supplier tabs on home
+    val typeAll get() = t("All", "Sab")
+    val typeCustomers get() = t("Customers", "Customers")
+    val typeSuppliers get() = t("Suppliers", "Suppliers")
+    val typeOthers get() = t("Others", "Doosre")
+
+    // Businesses (books)
+    val defaultBook get() = t("My Business", "Mera Business")
+    fun bookLabel(name: String) = name.ifBlank { defaultBook }
+    val switchBusiness get() = t("Switch business", "Business badlein")
+    val businesses get() = t("Your businesses", "Aap ke business")
+    val addBusiness get() = t("Add new business", "Naya business banayein")
+    val newBusinessName get() = t("New business name", "Naye business ka naam")
+    val deleteBusiness get() = t("Delete this business", "Yeh business delete karein")
+    fun deleteBusinessTitle(name: String) = t("Delete \"$name\"?", "\"$name\" delete karein?")
+    val deleteBusinessBody get() = t(
+        "All ledgers, entries and cashbook of this business will be deleted. This cannot be undone.",
+        "Is business ke saare khatay, entries aur cashbook mit jayenge. Yeh wapas nahi hoga."
+    )
+
+    // Due dates and reminders
+    val dueDate get() = t("Reminder date (optional)", "Yaad-dehani ki tareekh (optional)")
+    val setDueDate get() = t("Set due date", "Wapsi ki tareekh rakhein")
+    fun dueOn(date: String) = t("Due: $date", "Wapsi: $date")
+    val dueToday get() = t("Due today", "Aaj wapsi")
+    fun overdue(date: String) = t("Overdue: $date", "Tareekh guzar gayi: $date")
+    val removeDate get() = t("Remove", "Hatayein")
+    val noDate get() = t("Not set", "Nahi rakhi")
+    val dueChannel get() = t("Payment reminders", "Wapsi ki yaad-dehani")
+    val dueTodayTitle get() = t("Payment due today", "Aaj wapsi ka din hai")
+    val dueOverdueTitle get() = t("Payment overdue", "Wapsi ki tareekh guzar gayi")
+    fun dueGetText(name: String, amount: String) = t("You will get $amount from $name", "$name se $amount lene hain")
+    fun dueGiveText(name: String, amount: String) = t("You have to give $amount to $name", "$name ko $amount dene hain")
+
+    // Fingerprint
+    val fingerprint get() = t("Fingerprint / face unlock", "Fingerprint / face se kholein")
+    val bioSubtitle get() = t("Unlock Hisaabi", "Hisaabi kholein")
+    val usePin get() = t("Use PIN", "PIN use karein")
+    val unlockFingerprint get() = t("Unlock with fingerprint", "Fingerprint se kholein")
+
+    // Calculator
+    fun calcResult(v: String) = "= $v"
+    val calcError get() = t("Check the sum", "Hisaab theek karein")
+    val clear get() = t("Clear", "Saaf karein")
+
+    // Bill photo
+    val billPhoto get() = t("Bill photo (optional)", "Bill ki photo (optional)")
+    val camera get() = t("Camera", "Camera")
+    val gallery get() = t("Gallery", "Gallery")
+    val removePhoto get() = t("Remove photo", "Photo hatayein")
+    val photoFailed get() = t("Could not add the photo", "Photo nahi lag saki")
+    val hasPhoto get() = t("Has bill photo", "Bill ki photo hai")
+
+    // Statement with dates
+    val statementRange get() = t("Statement for", "Statement kis dauraan ki?")
+    val rangeAll get() = t("Full ledger", "Poora khata")
+    val rangeThisMonth get() = t("This month", "Is mahine")
+    val rangeLastMonth get() = t("Last month", "Pichle mahine")
+    val rangeCustom get() = t("Choose dates", "Apni tareekhein chunein")
+    val broughtForward get() = t("Previous balance", "Pichla baqi")
+    val makePdf get() = t("Make PDF", "PDF banayein")
+
+    // Cashbook
+    val cashIn get() = t("Cash In", "Cash Aaya")
+    val cashOut get() = t("Cash Out", "Cash Gaya")
+    val cashInHand get() = t("Cash in hand", "Galle mein")
+    val todayIn get() = t("In", "Aaya")
+    val todayOut get() = t("Out", "Gaya")
+    val noCashEntries get() = t(
+        "No cash entries on this day.\nUse Cash In / Cash Out below.",
+        "Is din koi cash entry nahi.\nNeeche Cash Aaya / Cash Gaya dabayein."
+    )
+    val category get() = t("Category", "Qism")
+    val cashNoteHint get() = t("e.g. shop rent for December", "Jaise: December ka kiraya")
+    val deleteCashTitle get() = t("Delete this cash entry?", "Yeh cash entry delete karein?")
+    fun catLabel(key: String) = when (key) {
+        "SALE" -> t("Sale", "Sale (Bikri)")
+        "PAYMENT" -> t("Payment received", "Payment aayi")
+        "OTHER_IN" -> t("Other", "Doosra")
+        "STOCK" -> t("Stock / goods", "Maal / Saman")
+        "RENT" -> t("Rent", "Kiraya")
+        "BILLS" -> t("Electricity / bills", "Bijli / Bill")
+        "SALARY" -> t("Salary", "Tankhwah")
+        "TRANSPORT" -> t("Transport", "Transport / Kiraya gaari")
+        "FOOD" -> t("Food / tea", "Khana / Chai")
+        else -> t("Other", "Doosra")
+    }
+
+    // Expenses in reports
+    val expensesTitle get() = t("Cashbook & expenses", "Cashbook aur kharcha")
+    val expenses get() = t("Expenses (cash out)", "Kharcha (cash gaya)")
+    val cashInPeriod get() = t("Cash in", "Cash aaya")
+    val noExpenses get() = t("No cashbook entries in this period", "Is dauraan cashbook mein koi entry nahi")
+
+    // Notifications permission
+    val allowNotifications get() = t("Allow notifications to get due-date reminders", "Yaad-dehani ke liye notifications allow karein")
+
     // Misc
     val noApp get() = t("No app found for this", "Is kaam ke liye koi app nahi mili")
     val tagline get() = t("Your money, clearly counted.", "Aap ka lena dena, saaf aur mehfooz.")

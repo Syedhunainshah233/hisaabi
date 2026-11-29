@@ -28,7 +28,27 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material.icons.filled.Settings
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.DatePicker
+import androidx.compose.material3.DatePickerDialog
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.rememberDatePickerState
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
+import com.syedhunain.hisaabi.util.Calc
+import com.syedhunain.hisaabi.util.Photos
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import java.time.LocalDate
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
@@ -50,6 +70,8 @@ import androidx.compose.ui.composed
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -188,7 +210,9 @@ fun Segmented(options: List<String>, selected: Int, onSelect: (Int) -> Unit, mod
             ) {
                 Text(
                     label,
-                    fontSize = 14.sp,
+                    fontSize = if (options.size > 3) 12.sp else 14.sp,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                     fontWeight = if (on) FontWeight.SemiBold else FontWeight.Normal,
                     color = if (on) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -197,7 +221,7 @@ fun Segmented(options: List<String>, selected: Int, onSelect: (Int) -> Unit, mod
     }
 }
 
-enum class Tab { KHATAY, REPORTS, SETTINGS }
+enum class Tab { KHATAY, CASHBOOK, REPORTS, SETTINGS }
 
 @Composable
 fun BottomNav(current: Tab, onSelect: (Tab) -> Unit) {
@@ -214,6 +238,11 @@ fun BottomNav(current: Tab, onSelect: (Tab) -> Unit) {
             selected = current == Tab.KHATAY, onClick = { onSelect(Tab.KHATAY) },
             icon = { Icon(Icons.AutoMirrored.Filled.List, contentDescription = null) },
             label = { Text(s.tabKhatay) }, colors = colors,
+        )
+        NavigationBarItem(
+            selected = current == Tab.CASHBOOK, onClick = { onSelect(Tab.CASHBOOK) },
+            icon = { Icon(painterResource(R.drawable.ic_wallet), contentDescription = null) },
+            label = { Text(s.tabCashbook, maxLines = 1) }, colors = colors,
         )
         NavigationBarItem(
             selected = current == Tab.REPORTS, onClick = { onSelect(Tab.REPORTS) },
@@ -295,5 +324,116 @@ fun EmptyState(text: String, modifier: Modifier = Modifier) {
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             style = MaterialTheme.typography.bodyLarge,
         )
+    }
+}
+
+/** Date picker dialog. [onClear] adds a "Remove" button (for optional dates). */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun DatePickDialog(
+    initial: Long?,
+    onPick: (LocalDate) -> Unit,
+    onDismiss: () -> Unit,
+    onClear: (() -> Unit)? = null,
+) {
+    val s = LocalStr.current
+    val state = rememberDatePickerState(initialSelectedDateMillis = initial?.let { Fmt.toPicker(it) })
+    // The Material date picker is a fixed 360dp wide. On narrower phones it touched the
+    // screen edges, so shrink it to keep at least 20dp of space on each side.
+    val screenW = LocalConfiguration.current.screenWidthDp
+    val pickerScale = ((screenW - 40f) / 360f).coerceAtMost(1f)
+    DatePickerDialog(
+        onDismissRequest = onDismiss,
+        modifier = Modifier.graphicsLayer { scaleX = pickerScale; scaleY = pickerScale },
+        confirmButton = {
+            TextButton(onClick = {
+                state.selectedDateMillis?.let { onPick(Fmt.fromPicker(it)) }
+                onDismiss()
+            }) { Text(s.ok) }
+        },
+        dismissButton = {
+            Row {
+                if (onClear != null) {
+                    TextButton(onClick = { onClear(); onDismiss() }) {
+                        Text(s.removeDate, color = MaterialTheme.colorScheme.error)
+                    }
+                }
+                TextButton(onClick = onDismiss) { Text(s.cancel) }
+            }
+        },
+    ) {
+        DatePicker(state = state)
+    }
+}
+
+/** + − × ÷ = C keys under an amount field. */
+@Composable
+fun CalcKeys(onKey: (Char) -> Unit, onEquals: () -> Unit, onClear: () -> Unit, modifier: Modifier = Modifier) {
+    val s = LocalStr.current
+    Row(modifier, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        listOf(Calc.PLUS to "+", Calc.MINUS to "−", Calc.TIMES to "×", Calc.DIVIDE to "÷").forEach { (k, label) ->
+            CalcKey(label, label, Modifier.weight(1f)) { onKey(k) }
+        }
+        CalcKey("=", "=", Modifier.weight(1f), onClick = onEquals)
+        CalcKey("C", s.clear, Modifier.weight(1f), onClick = onClear)
+    }
+}
+
+@Composable
+private fun CalcKey(label: String, description: String, modifier: Modifier, onClick: () -> Unit) {
+    Box(
+        modifier
+            .clip(RoundedCornerShape(10.dp))
+            .background(MaterialTheme.colorScheme.surfaceVariant)
+            .bounceClick(onClick = onClick)
+            .height(40.dp)
+            .semantics { contentDescription = description },
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(label, fontSize = 18.sp, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.primary)
+    }
+}
+
+/** Small photo preview loaded from the app's photos folder. */
+@Composable
+fun PhotoThumb(name: String, modifier: Modifier = Modifier) {
+    val ctx = LocalContext.current
+    var img by remember(name) { mutableStateOf<ImageBitmap?>(null) }
+    LaunchedEffect(name) { img = withContext(Dispatchers.IO) { Photos.load(ctx, name, 300) } }
+    Box(modifier.background(MaterialTheme.colorScheme.surfaceVariant)) {
+        img?.let {
+            Image(it, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+        }
+    }
+}
+
+/** Full screen photo. Tap anywhere to close. */
+@Composable
+fun PhotoViewer(name: String, onDismiss: () -> Unit) {
+    val ctx = LocalContext.current
+    val s = LocalStr.current
+    var img by remember(name) { mutableStateOf<ImageBitmap?>(null) }
+    LaunchedEffect(name) { img = withContext(Dispatchers.IO) { Photos.load(ctx, name, 2000) } }
+    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+        Box(
+            Modifier
+                .fillMaxSize()
+                .background(Color.Black)
+                .clickable(onClick = onDismiss),
+            contentAlignment = Alignment.Center,
+        ) {
+            img?.let {
+                Image(it, contentDescription = null, contentScale = ContentScale.Fit, modifier = Modifier.fillMaxWidth())
+            }
+            IconButton(
+                onClick = onDismiss,
+                modifier = Modifier
+                    .align(Alignment.TopEnd)
+                    .statusBarsPadding()
+                    .padding(8.dp),
+            ) {
+                Icon(Icons.Filled.Close, contentDescription = s.close, tint = Color.White)
+            }
+        }
     }
 }

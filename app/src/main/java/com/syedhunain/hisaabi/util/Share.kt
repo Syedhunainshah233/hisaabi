@@ -9,6 +9,7 @@ import android.graphics.pdf.PdfDocument
 import android.net.Uri
 import android.widget.Toast
 import androidx.core.content.FileProvider
+import com.syedhunain.hisaabi.data.CashEntry
 import com.syedhunain.hisaabi.data.Khata
 import com.syedhunain.hisaabi.data.Txn
 import com.syedhunain.hisaabi.ui.Fmt
@@ -75,15 +76,23 @@ object Share {
     private fun safeName(name: String): String =
         name.replace(Regex("[^A-Za-z0-9_-]+"), "_").trim('_').ifEmpty { "khata" }
 
-    /** Builds an A4 PDF statement for one khata (entries oldest first, with running balance). */
+    /**
+     * Builds an A4 PDF statement for one khata (entries oldest first, with running balance).
+     * With [from]/[to] (end exclusive) only that period is listed, starting from the previous balance.
+     */
     fun statementPdf(
         ctx: Context,
         khata: Khata,
-        txns: List<Txn>,
+        allTxns: List<Txn>,
         business: String,
         currency: String,
         s: Str,
+        from: Long? = null,
+        to: Long? = null,
     ): File {
+        val ranged = from != null && to != null
+        val txns = if (ranged) allTxns.filter { it.date >= from!! && it.date < to!! } else allTxns
+        val opening = if (ranged) allTxns.filter { it.date < from!! }.sumOf { if (it.gave) it.amount else -it.amount } else 0L
         val pageW = 595
         val pageH = 842
         val left = 36f
@@ -148,7 +157,8 @@ object Share {
         y = 54f
         c.drawText(business.ifBlank { "Hisaabi" }, left, y, title)
         y += 18f
-        c.drawText((if (s.romanUrdu) "Khata statement — " else "Ledger statement — ") + Fmt.date(System.currentTimeMillis()), left, y, sub)
+        val period = if (ranged) Fmt.date(from!!) + " – " + Fmt.date(to!! - 1) else Fmt.date(System.currentTimeMillis())
+        c.drawText((if (s.romanUrdu) "Khata statement — " else "Ledger statement — ") + period, left, y, sub)
         y += 12f
         c.drawLine(left, y, right, y, goldLine)
         y += 26f
@@ -161,9 +171,17 @@ object Share {
         y += 28f
         y = tableHeader(y)
 
-        var running = 0L
+        var running = opening
         var totalGave = 0L
         var totalGot = 0L
+        if (ranged) {
+            c.drawText(Fmt.date(from!!), colDate, y, body)
+            c.drawText(s.broughtForward, colNote, y, bold)
+            rightText(c, (if (running < 0) "-" else "") + Fmt.number(kotlin.math.abs(running)), colBal, y, bold)
+            y += 8f
+            c.drawLine(left, y, right, y, line)
+            y += 16f
+        }
         for (t in txns) {
             if (y > pageH - 70f) {
                 doc.finishPage(page)
@@ -218,7 +236,7 @@ object Share {
     }
 
     /** CSV of every entry, openable in Excel / Google Sheets. */
-    fun exportCsv(ctx: Context, khatas: List<Khata>, txns: List<Txn>): File {
+    fun exportCsv(ctx: Context, khatas: List<Khata>, txns: List<Txn>, cash: List<CashEntry> = emptyList(), s: Str? = null): File {
         val names = khatas.associate { it.id to it.name }
         val phones = khatas.associate { it.id to it.phone }
         fun q(v: String) = "\"" + v.replace("\"", "\"\"") + "\""
@@ -232,6 +250,14 @@ object Share {
                 .append(if (t.isOpening) "Opening" else if (t.gave) "Diya (Gave)" else "Liya (Got)").append(',')
                 .append(if (t.gave) t.amount else -t.amount).append(',')
                 .append(q(t.note)).append('\n')
+        }
+        for (e in cash) {
+            sb.append(q(Fmt.dateTime(e.date))).append(',')
+                .append(q("Cashbook")).append(',')
+                .append(q("")).append(',')
+                .append(if (e.isIn) "Cash In" else "Cash Out").append(',')
+                .append(if (e.isIn) e.amount else -e.amount).append(',')
+                .append(q(listOfNotNull(s?.catLabel(e.category) ?: e.category, e.note.ifBlank { null }).joinToString(" — "))).append('\n')
         }
         val file = File(sharedDir(ctx), "Hisaabi_export.csv")
         file.writeText(sb.toString())

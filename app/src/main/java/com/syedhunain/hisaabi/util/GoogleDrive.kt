@@ -5,6 +5,8 @@ import com.google.android.gms.auth.api.identity.AuthorizationRequest
 import com.google.android.gms.auth.api.identity.AuthorizationResult
 import com.google.android.gms.auth.api.identity.Identity
 import com.google.android.gms.common.api.Scope
+import com.syedhunain.hisaabi.data.Book
+import com.syedhunain.hisaabi.data.CashEntry
 import com.syedhunain.hisaabi.data.Khata
 import com.syedhunain.hisaabi.data.Txn
 import kotlinx.coroutines.Dispatchers
@@ -117,43 +119,75 @@ object GoogleDrive {
     }
 }
 
-/** Backup file format (JSON). */
+/** Everything in one backup file. */
+data class BackupData(
+    val books: List<Book>,
+    val khatas: List<Khata>,
+    val txns: List<Txn>,
+    val cash: List<CashEntry>,
+)
+
+/**
+ * Backup file format (JSON). Format 2 (1.2.0) adds books, cashbook, due dates and photo names.
+ * Format 1 files still restore: everything goes into the first book.
+ * Bill photos themselves stay on the phone and are not in the backup.
+ */
 object BackupJson {
-    fun encode(khatas: List<Khata>, txns: List<Txn>): String {
+    fun encode(d: BackupData): String {
+        val bs = JSONArray()
+        d.books.forEach { b -> bs.put(JSONObject().put("id", b.id).put("name", b.name).put("createdAt", b.createdAt)) }
         val ks = JSONArray()
-        khatas.forEach { k ->
+        d.khatas.forEach { k ->
             ks.put(
                 JSONObject()
                     .put("id", k.id).put("name", k.name).put("phone", k.phone).put("type", k.type)
                     .put("address", k.address).put("note", k.note)
                     .put("createdAt", k.createdAt).put("updatedAt", k.updatedAt)
+                    .put("bookId", k.bookId).put("dueDate", k.dueDate ?: JSONObject.NULL)
             )
         }
         val ts = JSONArray()
-        txns.forEach { t ->
+        d.txns.forEach { t ->
             ts.put(
                 JSONObject()
                     .put("id", t.id).put("khataId", t.khataId).put("amount", t.amount).put("gave", t.gave)
                     .put("note", t.note).put("date", t.date).put("isOpening", t.isOpening)
+                    .put("photo", t.photo)
+            )
+        }
+        val cs = JSONArray()
+        d.cash.forEach { c ->
+            cs.put(
+                JSONObject()
+                    .put("id", c.id).put("bookId", c.bookId).put("amount", c.amount).put("isIn", c.isIn)
+                    .put("category", c.category).put("note", c.note).put("date", c.date)
             )
         }
         return JSONObject()
-            .put("app", "hisaabi").put("format", 1).put("createdAt", System.currentTimeMillis())
-            .put("khatas", ks).put("txns", ts)
+            .put("app", "hisaabi").put("format", 2).put("createdAt", System.currentTimeMillis())
+            .put("books", bs).put("khatas", ks).put("txns", ts).put("cash", cs)
             .toString()
     }
 
-    fun decode(text: String): Pair<List<Khata>, List<Txn>> {
+    fun decode(text: String): BackupData {
         val root = JSONObject(text)
         require(root.optString("app") == "hisaabi") { "Not a Hisaabi backup" }
+        val bs = root.optJSONArray("books") ?: JSONArray()
         val ks = root.optJSONArray("khatas") ?: JSONArray()
         val ts = root.optJSONArray("txns") ?: JSONArray()
+        val cs = root.optJSONArray("cash") ?: JSONArray()
+        val books = (0 until bs.length()).map { i ->
+            val o = bs.getJSONObject(i)
+            Book(id = o.getLong("id"), name = o.optString("name"), createdAt = o.optLong("createdAt"))
+        }
         val khatas = (0 until ks.length()).map { i ->
             val o = ks.getJSONObject(i)
             Khata(
                 id = o.getLong("id"), name = o.getString("name"), phone = o.optString("phone"),
                 type = o.optString("type", Khata.TYPE_CUSTOMER), address = o.optString("address"),
                 note = o.optString("note"), createdAt = o.optLong("createdAt"), updatedAt = o.optLong("updatedAt"),
+                bookId = o.optLong("bookId", 1L),
+                dueDate = if (o.isNull("dueDate")) null else o.optLong("dueDate"),
             )
         }
         val txns = (0 until ts.length()).map { i ->
@@ -161,9 +195,17 @@ object BackupJson {
             Txn(
                 id = o.getLong("id"), khataId = o.getLong("khataId"), amount = o.getLong("amount"),
                 gave = o.getBoolean("gave"), note = o.optString("note"), date = o.getLong("date"),
-                isOpening = o.optBoolean("isOpening"),
+                isOpening = o.optBoolean("isOpening"), photo = o.optString("photo"),
             )
         }
-        return khatas to txns
+        val cash = (0 until cs.length()).map { i ->
+            val o = cs.getJSONObject(i)
+            CashEntry(
+                id = o.getLong("id"), bookId = o.optLong("bookId", 1L), amount = o.getLong("amount"),
+                isIn = o.getBoolean("isIn"), category = o.optString("category", "OTHER"),
+                note = o.optString("note"), date = o.getLong("date"),
+            )
+        }
+        return BackupData(books, khatas, txns, cash)
     }
 }

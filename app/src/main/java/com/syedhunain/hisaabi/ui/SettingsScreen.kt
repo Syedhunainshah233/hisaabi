@@ -7,6 +7,8 @@ import androidx.compose.material3.CircularProgressIndicator
 import com.syedhunain.hisaabi.BuildConfig
 import com.syedhunain.hisaabi.util.Ads
 import com.syedhunain.hisaabi.util.BannerAd
+import com.syedhunain.hisaabi.util.Bio
+import androidx.compose.runtime.collectAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -75,11 +77,23 @@ fun SettingsScreen(vm: AppViewModel, bottomBar: @Composable () -> Unit) {
     var editBusiness by remember { mutableStateOf(false) }
     var editCurrency by remember { mutableStateOf(false) }
     var setPin by remember { mutableStateOf(false) }
+    var askDeleteBook by remember { mutableStateOf(false) }
+    val book by vm.currentBook.collectAsState()
+    val books by vm.books.collectAsState()
 
     if (editBusiness) {
         TextInputDialog(
-            title = s.businessName, initial = prefs.business, hint = s.businessHint,
-            onSave = { prefs.updateBusiness(it) }, onDismiss = { editBusiness = false },
+            title = s.businessName, initial = book?.name ?: "", hint = s.businessHint,
+            onSave = { vm.renameBook(vm.currentBookId, it) }, onDismiss = { editBusiness = false },
+        )
+    }
+    if (askDeleteBook) {
+        ConfirmDialog(
+            title = s.deleteBusinessTitle(s.bookLabel(book?.name ?: "")),
+            body = s.deleteBusinessBody,
+            confirm = s.delete,
+            onConfirm = { vm.deleteBook(vm.currentBookId) },
+            onDismiss = { askDeleteBook = false },
         )
     }
     if (editCurrency) {
@@ -110,12 +124,13 @@ fun SettingsScreen(vm: AppViewModel, bottomBar: @Composable () -> Unit) {
                 NavRow(s.exportExcel, iconRes = R.drawable.ic_pdf) {
                     scope.launch {
                         val txns = vm.allTxnsOnce()
-                        if (txns.isEmpty()) {
+                        val cash = vm.cashOnce()
+                        if (txns.isEmpty() && cash.isEmpty()) {
                             Toast.makeText(ctx, s.nothingToExport, Toast.LENGTH_SHORT).show()
                             return@launch
                         }
                         val ks = vm.khatasOnce()
-                        val file = withContext(Dispatchers.IO) { Share.exportCsv(ctx, ks, txns) }
+                        val file = withContext(Dispatchers.IO) { Share.exportCsv(ctx, ks, txns, cash, s) }
                         Share.shareFile(ctx, file, "text/csv", s)
                     }
                 }
@@ -138,10 +153,25 @@ fun SettingsScreen(vm: AppViewModel, bottomBar: @Composable () -> Unit) {
                 SwitchRow(s.pinLock, prefs.pinHash.isNotEmpty()) { on ->
                     if (on) setPin = true else prefs.setPin(null)
                 }
+                if (prefs.pinHash.isNotEmpty() && Bio.available(ctx)) {
+                    HorizontalDivider(color = ext.divider)
+                    SwitchRow(s.fingerprint, prefs.biometric) { prefs.updateBiometric(it) }
+                }
                 HorizontalDivider(color = ext.divider)
                 ValueRow(s.currency, prefs.currency) { editCurrency = true }
                 HorizontalDivider(color = ext.divider)
-                ValueRow(s.businessName, prefs.business.ifBlank { s.notSet }) { editBusiness = true }
+                ValueRow(s.businessName, book?.name?.ifBlank { null } ?: s.notSet) { editBusiness = true }
+                if (books.size > 1) {
+                    HorizontalDivider(color = ext.divider)
+                    Row(
+                        Modifier
+                            .fillMaxWidth()
+                            .clickable { askDeleteBook = true }
+                            .padding(16.dp),
+                    ) {
+                        Text(s.deleteBusiness, fontSize = 15.sp, fontWeight = FontWeight.Medium, color = ext.red)
+                    }
+                }
             }
 
             if (Ads.ready) {

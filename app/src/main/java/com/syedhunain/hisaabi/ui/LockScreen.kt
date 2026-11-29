@@ -15,7 +15,12 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.res.painterResource
+import com.syedhunain.hisaabi.R
+import kotlinx.coroutines.delay
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -35,12 +40,20 @@ import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 
 @Composable
-fun LockScreen(check: (String) -> Boolean, onUnlocked: () -> Unit) {
+fun LockScreen(check: (String) -> Boolean, onUnlocked: () -> Unit, onBio: (() -> Unit)? = null) {
     val s = LocalStr.current
     val scope = rememberCoroutineScope()
     var pin by remember { mutableStateOf("") }
     var wrong by remember { mutableStateOf(false) }
     val shake = remember { Animatable(0f) }
+
+    // Fingerprint first, if turned on; the PIN pad stays for when it is cancelled.
+    LaunchedEffect(Unit) {
+        if (onBio != null) {
+            delay(350)
+            onBio()
+        }
+    }
 
     fun press(key: String) {
         if (key == "<") {
@@ -99,7 +112,21 @@ fun LockScreen(check: (String) -> Boolean, onUnlocked: () -> Unit) {
             rows.forEach { row ->
                 Row(horizontalArrangement = Arrangement.spacedBy(24.dp)) {
                     row.forEach { key ->
-                        if (key.isEmpty()) {
+                        if (key.isEmpty() && onBio != null) {
+                            Box(
+                                Modifier
+                                    .size(72.dp)
+                                    .clip(CircleShape)
+                                    .bounceClick { onBio() }
+                                    .semantics { contentDescription = s.unlockFingerprint },
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Icon(
+                                    painterResource(R.drawable.ic_fingerprint), contentDescription = null,
+                                    tint = Brand.GoldLight, modifier = Modifier.size(34.dp),
+                                )
+                            }
+                        } else if (key.isEmpty()) {
                             Spacer(Modifier.size(72.dp))
                         } else {
                             Box(

@@ -9,6 +9,7 @@ import java.text.NumberFormat
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
+import java.time.ZoneOffset
 import java.time.ZonedDateTime
 import java.time.format.DateTimeFormatter
 import java.util.Locale
@@ -49,6 +50,14 @@ object Fmt {
             else -> if (d.year == today.year) z.format(shortF) else z.format(dateF)
         }
     }
+
+    /** Start of a local day, in epoch millis. */
+    fun dayStart(d: LocalDate): Long = d.atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli()
+
+    /** Material date pickers work in UTC midnight; convert a local time to that. */
+    fun toPicker(ms: Long): Long = zdt(ms).toLocalDate().atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli()
+
+    fun fromPicker(utcMs: Long): LocalDate = Instant.ofEpochMilli(utcMs).atZone(ZoneOffset.UTC).toLocalDate()
 
     fun initials(name: String): String =
         name.trim().split(Regex("\\s+"))

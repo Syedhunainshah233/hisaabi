@@ -10,7 +10,7 @@ import java.security.MessageDigest
 
 /** Small app settings, kept on the phone and exposed as Compose state. */
 class Prefs(context: Context) {
-    private val sp = context.getSharedPreferences("hisaabi_prefs", Context.MODE_PRIVATE)
+    private val sp = context.getSharedPreferences(FILE, Context.MODE_PRIVATE)
 
     var romanUrdu by mutableStateOf(sp.getBoolean(KEY_UR, true))
         private set
@@ -33,6 +33,21 @@ class Prefs(context: Context) {
         private set
     var adsOffUntil by mutableLongStateOf(sp.getLong(KEY_ADS_OFF, 0L))
         private set
+    /** The business (book) shown in the app. */
+    var currentBook by mutableLongStateOf(sp.getLong(KEY_BOOK, 1L))
+        private set
+    /** Unlock with fingerprint / face as well as the PIN. */
+    var biometric by mutableStateOf(sp.getBoolean(KEY_BIO, false))
+        private set
+
+    fun selectBook(id: Long) {
+        currentBook = id; sp.edit().putLong(KEY_BOOK, id).apply()
+    }
+
+    fun updateBiometric(v: Boolean) {
+        biometric = v; sp.edit().putBoolean(KEY_BIO, v).apply()
+    }
+
     /** Rewarded videos watched towards the next ad-free day. */
     var rewardsWatched by mutableIntStateOf(sp.getInt(KEY_REWARDS, 0))
         private set
@@ -83,6 +98,7 @@ class Prefs(context: Context) {
     fun setPin(pin: String?) {
         pinHash = if (pin.isNullOrEmpty()) "" else hash(pin)
         sp.edit().putString(KEY_PIN, pinHash).apply()
+        if (pinHash.isEmpty()) updateBiometric(false)
     }
 
     fun checkPin(pin: String): Boolean = pinHash.isNotEmpty() && hash(pin) == pinHash
@@ -92,7 +108,8 @@ class Prefs(context: Context) {
             .digest(("hisaabi:" + pin).toByteArray())
             .joinToString("") { "%02x".format(it) }
 
-    private companion object {
+    companion object {
+        const val FILE = "hisaabi_prefs"
         const val KEY_UR = "roman_urdu"
         const val KEY_DARK = "dark"
         const val KEY_CUR = "currency"
@@ -104,5 +121,7 @@ class Prefs(context: Context) {
         const val KEY_WELCOME = "seen_welcome"
         const val KEY_ADS_OFF = "ads_off_until"
         const val KEY_REWARDS = "rewards_watched"
+        const val KEY_BOOK = "current_book"
+        const val KEY_BIO = "biometric"
     }
 }

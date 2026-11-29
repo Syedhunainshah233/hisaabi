@@ -7,23 +7,30 @@ import androidx.compose.runtime.setValue
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.syedhunain.hisaabi.data.AppDatabase
+import com.syedhunain.hisaabi.data.Book
+import com.syedhunain.hisaabi.data.CashEntry
 import com.syedhunain.hisaabi.data.Khata
 import com.syedhunain.hisaabi.data.Prefs
 import com.syedhunain.hisaabi.data.Txn
+import com.syedhunain.hisaabi.util.BackupData
 import com.syedhunain.hisaabi.util.BackupInfo
 import com.syedhunain.hisaabi.util.BackupJson
 import com.syedhunain.hisaabi.util.GoogleDrive
+import com.syedhunain.hisaabi.util.HisaabiWidget
+import com.syedhunain.hisaabi.util.Photos
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
 /** A khata plus its live balance. balance > 0: user will get; < 0: user will give. */
 data class KhataItem(val khata: Khata, val balance: Long, val lastActivity: Long, val count: Int)
 
-class AppViewModel(app: Application) : AndroidViewModel(app) {
+class AppViewModel(private val app: Application) : AndroidViewModel(app) {
     private val dao = AppDatabase.get(app).dao()
     val prefs = Prefs(app)
 
@@ -31,13 +38,69 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     var unlocked by mutableStateOf(false)
     var lastStoppedAt: Long = 0L
 
+    /** A khata to open (from a due-date notification). */
+    var openKhataRequest by mutableStateOf<Long?>(null)
+
+    // ---------- Books (businesses) ----------
+
+    private val bookId = MutableStateFlow(prefs.currentBook)
+
+    val books: StateFlow<List<Book>> =
+        dao.books().stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+
+    /** The business being shown (falls back to the first one if the saved one was deleted). */
+    val currentBook: StateFlow<Book?> =
+        combine(books, bookId) { list, id -> list.firstOrNull { it.id == id } ?: list.firstOrNull() }
+            .stateIn(viewModelScope, SharingStarted.Eagerly, null)
+
+    val currentBookId: Long get() = currentBook.value?.id ?: bookId.value
+
+    fun selectBook(id: Long) {
+        prefs.selectBook(id)
+        bookId.value = id
+    }
+
+    fun addBook(name: String, onDone: (Long) -> Unit = {}) {
+        viewModelScope.launch {
+            val id = dao.insertBook(Book(name = name.trim(), createdAt = System.currentTimeMillis()))
+            selectBook(id)
+            onDone(id)
+        }
+    }
+
+    fun renameBook(id: Long, name: String) {
+        viewModelScope.launch { dao.renameBook(id, name.trim()) }
+    }
+
+    /** Deletes a business with all its khatas, entries and cashbook. The last one cannot be deleted. */
+    fun deleteBook(id: Long) {
+        viewModelScope.launch {
+            val all = dao.booksOnce()
+            if (all.size <= 1) return@launch
+            val ids = dao.khatasOnce().filter { it.bookId == id }.map { it.id }.toSet()
+            dao.allTxnsOnce().filter { it.khataId in ids }.forEach { Photos.delete(app, it.photo) }
+            dao.deleteBook(id)
+            selectBook(all.first { it.id != id }.id)
+        }
+    }
+
+    // ---------- Khatas and entries (current book) ----------
+
+    private val allKhatas = dao.khatas()
+    private val allTxns = dao.allTxns()
+
     val txns: StateFlow<List<Txn>> =
-        dao.allTxns().stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+        combine(allKhatas, allTxns, currentBook) { ks, ts, b ->
+            val id = b?.id ?: bookId.value
+            val ids = ks.filter { it.bookId == id }.map { it.id }.toSet()
+            ts.filter { it.khataId in ids }
+        }.stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
 
     val khatas: StateFlow<List<KhataItem>> =
-        combine(dao.khatas(), dao.allTxns()) { ks, ts ->
+        combine(allKhatas, allTxns, currentBook) { ks, ts, b ->
+            val id = b?.id ?: bookId.value
             val byKhata = ts.groupBy { it.khataId }
-            ks.map { k ->
+            ks.filter { it.bookId == id }.map { k ->
                 val list = byKhata[k.id].orEmpty()
                 KhataItem(
                     khata = k,
@@ -47,6 +110,22 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 )
             }.sortedByDescending { it.lastActivity }
         }.stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+
+    val cash: StateFlow<List<CashEntry>> =
+        combine(dao.allCash(), currentBook) { cs, b ->
+            val id = b?.id ?: bookId.value
+            cs.filter { it.bookId == id }
+        }.stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+
+    init {
+        // Keep the home screen widget in step with the data.
+        viewModelScope.launch {
+            khatas.drop(1).collect { runCatching { HisaabiWidget.refresh(app) } }
+        }
+    }
+
+    /** Opens a khata from a notification, switching to its business first. */
+    suspend fun bookOfKhata(id: Long): Long? = dao.khata(id)?.bookId
 
     // ---------- Google Drive backup ----------
 
@@ -60,6 +139,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     var restoreOffer by mutableStateOf<BackupInfo?>(null)
         private set
     private var offerToken: String? = null
+
+    private suspend fun backupJson(): String =
+        BackupJson.encode(BackupData(dao.booksOnce(), dao.khatasOnce(), dao.allTxnsOnce(), dao.allCashOnce()))
 
     /** After Google sign-in: save the account and look for an existing backup. */
     fun onSignedIn(token: String, lookForBackup: Boolean, onDone: (BackupResult) -> Unit) {
@@ -88,8 +170,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch {
             cloudBusy = true
             try {
-                val json = BackupJson.encode(dao.khatasOnce(), dao.allTxnsOnce())
-                GoogleDrive.upload(token, json)
+                GoogleDrive.upload(token, backupJson())
                 prefs.markBackup(System.currentTimeMillis())
                 onDone(BackupResult.OK)
             } catch (e: Exception) {
@@ -103,8 +184,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     /** Quiet daily backup (no UI). */
     suspend fun backupSilently(token: String) {
         runCatching {
-            val json = BackupJson.encode(dao.khatasOnce(), dao.allTxnsOnce())
-            GoogleDrive.upload(token, json)
+            GoogleDrive.upload(token, backupJson())
             prefs.markBackup(System.currentTimeMillis())
         }
     }
@@ -142,8 +222,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch {
             cloudBusy = true
             try {
-                val (ks, ts) = BackupJson.decode(GoogleDrive.download(token, info.id))
-                dao.replaceAll(ks, ts)
+                val d = BackupJson.decode(GoogleDrive.download(token, info.id))
+                dao.replaceAll(d.books, d.khatas, d.txns, d.cash, prefs.business)
+                selectBook(d.books.firstOrNull()?.id ?: 1L)
                 onDone(BackupResult.OK)
             } catch (e: Exception) {
                 onDone(BackupResult.ERROR)
@@ -161,8 +242,18 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     fun txnsFor(khataId: Long): Flow<List<Txn>> = dao.txnsFor(khataId)
 
     suspend fun txnsForOnce(khataId: Long): List<Txn> = dao.txnsForOnce(khataId)
-    suspend fun allTxnsOnce(): List<Txn> = dao.allTxnsOnce()
-    suspend fun khatasOnce(): List<Khata> = dao.khatasOnce()
+
+    /** Khatas of the current business (for export). */
+    suspend fun khatasOnce(): List<Khata> = dao.khatasOnce().filter { it.bookId == currentBookId }
+
+    /** Entries of the current business, oldest first (for export). */
+    suspend fun allTxnsOnce(): List<Txn> {
+        val ids = khatasOnce().map { it.id }.toSet()
+        return dao.allTxnsOnce().filter { it.khataId in ids }
+    }
+
+    /** Cashbook of the current business, oldest first (for export). */
+    suspend fun cashOnce(): List<CashEntry> = dao.allCashOnce().filter { it.bookId == currentBookId }
 
     fun saveKhata(
         id: Long?,
@@ -182,7 +273,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                     Khata(
                         name = name.trim(), phone = phone.trim(), type = type,
                         address = address.trim(), note = note.trim(),
-                        createdAt = now, updatedAt = now,
+                        createdAt = now, updatedAt = now, bookId = currentBookId,
                     )
                 )
                 if (opening > 0) {
@@ -206,23 +297,66 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     fun deleteKhata(k: Khata, onDone: () -> Unit) {
         viewModelScope.launch {
+            dao.txnsForOnce(k.id).forEach { Photos.delete(app, it.photo) }
             dao.deleteKhata(k)
             onDone()
         }
     }
 
-    fun saveTxn(existing: Txn?, khataId: Long, amount: Long, gave: Boolean, note: String, date: Long) {
+    /** Sets (or clears, with null) the day a khata's money is due. */
+    fun setDue(khataId: Long, due: Long?) {
+        viewModelScope.launch { dao.setDue(khataId, due) }
+    }
+
+    /**
+     * Saves an entry. [photo]: null keeps the current photo, "" removes it, a file name sets it.
+     * A replaced or removed photo file is deleted.
+     */
+    fun saveTxn(
+        existing: Txn?,
+        khataId: Long,
+        amount: Long,
+        gave: Boolean,
+        note: String,
+        date: Long,
+        photo: String? = null,
+    ) {
         viewModelScope.launch {
             if (existing == null) {
-                dao.insertTxn(Txn(khataId = khataId, amount = amount, gave = gave, note = note.trim(), date = date))
+                dao.insertTxn(
+                    Txn(khataId = khataId, amount = amount, gave = gave, note = note.trim(), date = date, photo = photo ?: "")
+                )
             } else {
-                dao.updateTxn(existing.copy(amount = amount, gave = gave, note = note.trim(), date = date))
+                val newPhoto = photo ?: existing.photo
+                if (existing.photo.isNotBlank() && existing.photo != newPhoto) Photos.delete(app, existing.photo)
+                dao.updateTxn(existing.copy(amount = amount, gave = gave, note = note.trim(), date = date, photo = newPhoto))
             }
             dao.touch(khataId, System.currentTimeMillis())
         }
     }
 
     fun deleteTxn(t: Txn) {
-        viewModelScope.launch { dao.deleteTxn(t) }
+        viewModelScope.launch {
+            Photos.delete(app, t.photo)
+            dao.deleteTxn(t)
+        }
+    }
+
+    // ---------- Cashbook ----------
+
+    fun saveCash(existing: CashEntry?, amount: Long, isIn: Boolean, category: String, note: String, date: Long) {
+        viewModelScope.launch {
+            if (existing == null) {
+                dao.insertCash(
+                    CashEntry(bookId = currentBookId, amount = amount, isIn = isIn, category = category, note = note.trim(), date = date)
+                )
+            } else {
+                dao.updateCash(existing.copy(amount = amount, isIn = isIn, category = category, note = note.trim(), date = date))
+            }
+        }
+    }
+
+    fun deleteCash(c: CashEntry) {
+        viewModelScope.launch { dao.deleteCash(c) }
     }
 }

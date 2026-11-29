@@ -54,6 +54,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.syedhunain.hisaabi.AppViewModel
+import com.syedhunain.hisaabi.data.CashEntry
 import com.syedhunain.hisaabi.data.Txn
 import com.syedhunain.hisaabi.util.BannerAd
 import java.time.DayOfWeek
@@ -127,6 +128,8 @@ fun ReportsScreen(vm: AppViewModel, onOpenKhata: (Long) -> Unit, bottomBar: @Com
     val wentOut = inPeriod.filter { it.gave }.sumOf { it.amount }
     val net = cameIn - wentOut
     val bars = lastSixMonths(txns)
+    val cash by vm.cash.collectAsState()
+    val cashInPeriod = cash.filter { it.date >= period.start && it.date < period.end }
 
     Scaffold(containerColor = MaterialTheme.colorScheme.background, bottomBar = bottomBar) { pad ->
         LazyColumn(
@@ -197,6 +200,7 @@ fun ReportsScreen(vm: AppViewModel, onOpenKhata: (Long) -> Unit, bottomBar: @Com
                 }
             }
             item { ChartCard(bars) }
+            item { ExpensesCard(cashInPeriod, cur) }
             item { BannerAd(vm.prefs, Modifier.padding(horizontal = 16.dp)) }
             item {
                 SectionLabel(s.periodEntries, Modifier.padding(start = 20.dp, top = 6.dp))
@@ -332,5 +336,73 @@ private fun Legend(label: String, color: androidx.compose.ui.graphics.Color) {
         )
         Spacer(Modifier.width(4.dp))
         Text(label, fontSize = 12.sp, color = LocalExt.current.muted)
+    }
+}
+
+/** Cashbook for the period: money in, expenses, and expenses by category. */
+@Composable
+private fun ExpensesCard(entries: List<CashEntry>, cur: String) {
+    val s = LocalStr.current
+    val ext = LocalExt.current
+    val cashIn = entries.filter { it.isIn }.sumOf { it.amount }
+    val out = entries.filter { !it.isIn }
+    val cashOut = out.sumOf { it.amount }
+    val byCat = out.groupBy { it.category }
+        .map { (k, list) -> k to list.sumOf { it.amount } }
+        .sortedByDescending { it.second }
+    val progress = remember { Animatable(0f) }
+    LaunchedEffect(entries) {
+        progress.snapTo(0f)
+        progress.animateTo(1f, tween(700, easing = FastOutSlowInEasing))
+    }
+    Column(
+        Modifier
+            .padding(horizontal = 16.dp)
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(16.dp))
+            .background(MaterialTheme.colorScheme.surface)
+            .padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Text(s.expensesTitle, fontWeight = FontWeight.SemiBold, fontSize = 15.sp)
+        if (entries.isEmpty()) {
+            Text(s.noExpenses, fontSize = 13.sp, color = ext.muted)
+        } else {
+            Row {
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text(s.cashInPeriod, fontSize = 12.sp, color = ext.muted)
+                    Text(Fmt.money(cashIn, cur), fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = ext.green)
+                }
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text(s.expenses, fontSize = 12.sp, color = ext.muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(Fmt.money(cashOut, cur), fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = ext.red)
+                }
+            }
+        }
+        if (byCat.isNotEmpty()) HorizontalDivider(color = ext.divider)
+        val maxV = max(1L, byCat.maxOfOrNull { it.second } ?: 1L).toFloat()
+        byCat.forEach { (cat, amt) ->
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(s.catLabel(cat), fontSize = 13.sp, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(Fmt.money(amt, cur), fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                }
+                Box(
+                    Modifier
+                        .fillMaxWidth()
+                        .height(6.dp)
+                        .clip(RoundedCornerShape(3.dp))
+                        .background(ext.redSoft)
+                ) {
+                    Box(
+                        Modifier
+                            .fillMaxWidth(amt / maxV * progress.value)
+                            .height(6.dp)
+                            .clip(RoundedCornerShape(3.dp))
+                            .background(ext.red)
+                    )
+                }
+            }
+        }
     }
 }

@@ -27,6 +27,15 @@ import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.Notifications
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.DateRangePicker
+import androidx.compose.material3.DatePickerDialog
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.RadioButton
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.rememberDateRangePickerState
+import androidx.compose.foundation.clickable
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
@@ -57,8 +66,16 @@ import androidx.compose.ui.unit.sp
 import com.syedhunain.hisaabi.AppViewModel
 import com.syedhunain.hisaabi.R
 import com.syedhunain.hisaabi.data.Txn
+import com.syedhunain.hisaabi.util.Ads
 import com.syedhunain.hisaabi.util.BannerAd
+import com.syedhunain.hisaabi.util.Reminders
 import com.syedhunain.hisaabi.util.Share
+import android.Manifest
+import android.os.Build
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import java.time.LocalDate
+import java.time.YearMonth
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -82,9 +99,40 @@ fun KhataScreen(
     val txns by remember(khataId) { vm.txnsFor(khataId) }.collectAsState(initial = emptyList())
     var askDelete by remember { mutableStateOf(false) }
     var menuOpen by remember { mutableStateOf(false) }
+    var pdfOptions by remember { mutableStateOf(false) }
+    var duePicker by remember { mutableStateOf(false) }
+    val notifPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
 
     val k = item.khata
     val balance = item.balance
+    val business = vm.currentBook.collectAsState().value?.name ?: ""
+
+    if (pdfOptions) {
+        StatementDialog(onDismiss = { pdfOptions = false }) { from, to ->
+            scope.launch {
+                val list = vm.txnsForOnce(k.id)
+                val file = withContext(Dispatchers.IO) {
+                    Share.statementPdf(ctx, k, list, business, cur, s, from, to)
+                }
+                Share.shareFile(ctx, file, "application/pdf", s)
+            }
+        }
+    }
+
+    if (duePicker) {
+        DatePickDialog(
+            initial = k.dueDate ?: System.currentTimeMillis(),
+            onPick = { day ->
+                vm.setDue(k.id, Fmt.dayStart(day))
+                if (Build.VERSION.SDK_INT >= 33 && !Reminders.canNotify(ctx)) {
+                    Ads.suppressNextReturn()
+                    runCatching { notifPermission.launch(Manifest.permission.POST_NOTIFICATIONS) }
+                }
+            },
+            onDismiss = { duePicker = false },
+            onClear = if (k.dueDate != null) ({ vm.setDue(k.id, null) }) else null,
+        )
+    }
 
     if (askDelete) {
         ConfirmDialog(
@@ -158,6 +206,9 @@ fun KhataScreen(
                         color = Brand.Mint, fontSize = 14.sp,
                     )
                     AnimatedMoney(balance, cur, MoneyBig.copy(fontSize = 34.sp), if (balance >= 0) Brand.GoldLight else Color(0xFFFFB4B6))
+                    if (balance != 0L) {
+                        DuePill(k.dueDate) { duePicker = true }
+                    }
                 }
                 Row(
                     Modifier.padding(horizontal = 8.dp),
@@ -168,7 +219,7 @@ fun KhataScreen(
                         icon = R.drawable.ic_bell,
                         modifier = Modifier.weight(1f),
                     ) {
-                        val msg = s.reminderMessage(k.name, Fmt.money(balance, cur), vm.prefs.business)
+                        val msg = s.reminderMessage(k.name, Fmt.money(balance, cur), business)
                         Share.whatsappReminder(ctx, k.phone, msg, s)
                     }
                     HeaderAction(
@@ -176,13 +227,7 @@ fun KhataScreen(
                         icon = R.drawable.ic_pdf,
                         modifier = Modifier.weight(1f),
                     ) {
-                        scope.launch {
-                            val list = vm.txnsForOnce(k.id)
-                            val file = withContext(Dispatchers.IO) {
-                                Share.statementPdf(ctx, k, list, vm.prefs.business, cur, s)
-                            }
-                            Share.shareFile(ctx, file, "application/pdf", s)
-                        }
+                        pdfOptions = true
                     }
                 }
             }
@@ -331,10 +376,19 @@ private fun TxnRow(t: Txn, first: Boolean, last: Boolean, onClick: () -> Unit) {
                     fontSize = 15.sp, fontWeight = FontWeight.Medium,
                     maxLines = 1, overflow = TextOverflow.Ellipsis,
                 )
-                Text(
-                    Fmt.dateTimeShort(t.date), fontSize = 12.sp, color = ext.muted,
-                    maxLines = 1, overflow = TextOverflow.Ellipsis,
-                )
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    if (t.photo.isNotBlank()) {
+                        Icon(
+                            painterResource(R.drawable.ic_attach), contentDescription = s.hasPhoto,
+                            tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(14.dp),
+                        )
+                        Spacer(Modifier.width(4.dp))
+                    }
+                    Text(
+                        Fmt.dateTimeShort(t.date), fontSize = 12.sp, color = ext.muted,
+                        maxLines = 1, overflow = TextOverflow.Ellipsis,
+                    )
+                }
             }
             Text(
                 if (t.gave) Fmt.number(t.amount) else "",
@@ -353,4 +407,103 @@ private fun TxnRow(t: Txn, first: Boolean, last: Boolean, onClick: () -> Unit) {
         }
         if (!last) HorizontalDivider(color = ext.divider)
     }
+}
+
+/** Small pill under the balance: the due date, or a prompt to set one. */
+@Composable
+private fun DuePill(due: Long?, onClick: () -> Unit) {
+    val s = LocalStr.current
+    val today = Fmt.dayStart(LocalDate.now())
+    val text = when {
+        due == null -> s.setDueDate
+        due < today -> s.overdue(Fmt.date(due))
+        due < today + 86_400_000L -> s.dueToday
+        else -> s.dueOn(Fmt.date(due))
+    }
+    val urgent = due != null && due < today + 86_400_000L
+    Row(
+        Modifier
+            .padding(top = 6.dp)
+            .clip(RoundedCornerShape(20.dp))
+            .background(if (urgent) Color(0xFFFFB4B6).copy(alpha = 0.22f) else Brand.Ivory.copy(alpha = 0.12f))
+            .clickable(onClick = onClick)
+            .padding(horizontal = 12.dp, vertical = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(Icons.Filled.Notifications, contentDescription = null, tint = Brand.GoldLight, modifier = Modifier.size(16.dp))
+        Spacer(Modifier.width(6.dp))
+        Text(text, color = Brand.Ivory, fontSize = 13.sp, fontWeight = FontWeight.Medium)
+    }
+}
+
+/** Asks which dates the PDF statement should cover, then calls [onMake] with (from, to) or nulls for all. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun StatementDialog(onDismiss: () -> Unit, onMake: (Long?, Long?) -> Unit) {
+    val s = LocalStr.current
+    var choice by remember { mutableStateOf(0) }
+    var pickRange by remember { mutableStateOf(false) }
+
+    if (pickRange) {
+        val state = rememberDateRangePickerState()
+        DatePickerDialog(
+            onDismissRequest = { pickRange = false },
+            confirmButton = {
+                TextButton(
+                    enabled = state.selectedStartDateMillis != null,
+                    onClick = {
+                        val st = state.selectedStartDateMillis
+                        if (st != null) {
+                            val en = state.selectedEndDateMillis ?: st
+                            onMake(Fmt.dayStart(Fmt.fromPicker(st)), Fmt.dayStart(Fmt.fromPicker(en).plusDays(1)))
+                        }
+                        pickRange = false
+                        onDismiss()
+                    },
+                ) { Text(s.makePdf) }
+            },
+            dismissButton = { TextButton(onClick = { pickRange = false }) { Text(s.cancel) } },
+        ) {
+            DateRangePicker(state = state, modifier = Modifier.weight(1f))
+        }
+        return
+    }
+
+    val options = listOf(s.rangeAll, s.rangeThisMonth, s.rangeLastMonth, s.rangeCustom)
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(s.statementRange) },
+        text = {
+            Column {
+                options.forEachIndexed { i, label ->
+                    Row(
+                        Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(10.dp))
+                            .clickable { choice = i }
+                            .padding(vertical = 2.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        RadioButton(selected = choice == i, onClick = { choice = i })
+                        Text(label, fontSize = 15.sp)
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = {
+                val now = YearMonth.now()
+                when (choice) {
+                    0 -> { onMake(null, null); onDismiss() }
+                    1 -> { onMake(Fmt.dayStart(now.atDay(1)), Fmt.dayStart(now.plusMonths(1).atDay(1))); onDismiss() }
+                    2 -> {
+                        val last = now.minusMonths(1)
+                        onMake(Fmt.dayStart(last.atDay(1)), Fmt.dayStart(now.atDay(1))); onDismiss()
+                    }
+                    else -> pickRange = true
+                }
+            }) { Text(if (choice == 3) s.ok else s.makePdf) }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(s.cancel) } },
+    )
 }
