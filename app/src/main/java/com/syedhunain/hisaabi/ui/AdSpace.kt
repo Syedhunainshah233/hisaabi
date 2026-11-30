@@ -25,6 +25,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalContext
@@ -43,7 +44,7 @@ const val AD_SALES_EMAIL = "syedhunainshah120@gmail.com"
  * Tapping it opens an email to [AD_SALES_EMAIL]. Hidden while the user has a no-ads day.
  */
 @Composable
-fun AdSpaceBox(prefs: Prefs, modifier: Modifier = Modifier) {
+fun AdSpaceBox(prefs: Prefs, modifier: Modifier = Modifier, backdrop: Color = MaterialTheme.colorScheme.background) {
     if (Ads.adFree(prefs)) return
     val s = LocalStr.current
     val ctx = LocalContext.current
@@ -52,7 +53,7 @@ fun AdSpaceBox(prefs: Prefs, modifier: Modifier = Modifier) {
     Box(
         modifier
             .fillMaxWidth()
-            .background(MaterialTheme.colorScheme.background)
+            .background(backdrop)
             .padding(horizontal = 12.dp, vertical = 4.dp)
     ) {
     Row(
