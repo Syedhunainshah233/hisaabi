@@ -302,6 +302,15 @@ class Str(val romanUrdu: Boolean) {
     // Notifications permission
     val allowNotifications get() = t("Allow notifications to get due-date reminders", "Yaad-dehani ke liye notifications allow karein")
 
+    // TO-LET ad space
+    val adSpaceTitle get() = t("Your ad here", "Yahan aap ka ad")
+    val adSpaceSub get() = t("Space available for ads · tap to email us", "Ad ki jagah khaali hai · rabta ke liye tap karein")
+    val adSpaceSubject get() = t("Advertise in Hisaabi", "Hisaabi mein ad lagwana hai")
+    val adSpaceBody get() = t(
+        "Hello,\n\nI want to advertise my business in the Hisaabi app.\n\nBusiness name:\nCity:\nPhone:\n",
+        "Assalam o Alaikum,\n\nMain Hisaabi app mein apne business ka ad lagwana chahta hoon.\n\nBusiness ka naam:\nShehar:\nPhone:\n"
+    )
+
     // Misc
     val noApp get() = t("No app found for this", "Is kaam ke liye koi app nahi mili")
     val tagline get() = t("Your money, clearly counted.", "Aap ka lena dena, saaf aur mehfooz.")

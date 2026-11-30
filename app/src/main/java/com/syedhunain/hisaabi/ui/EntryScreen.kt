@@ -452,6 +452,7 @@ fun EntryScreen(
                 Spacer(Modifier.height(24.dp))
             }
 
+            AdSpaceBox(vm.prefs, Modifier.padding(top = 4.dp))
             // Save
             Row(
                 Modifier

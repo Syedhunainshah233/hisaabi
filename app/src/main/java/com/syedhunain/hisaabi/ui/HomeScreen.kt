@@ -180,6 +180,8 @@ fun HomeScreen(
                 }
             }
 
+            item(key = "adspace") { AdSpaceBox(vm.prefs) }
+
             item(key = "search") {
                 AnimatedVisibility(
                     visible = searching,

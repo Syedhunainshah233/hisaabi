@@ -12,6 +12,7 @@ import android.view.View
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.MaterialTheme
@@ -47,6 +48,7 @@ import com.unity3d.ads.metadata.MetaData
 import com.google.android.ump.UserMessagingPlatform
 import com.syedhunain.hisaabi.BuildConfig
 import com.syedhunain.hisaabi.data.Prefs
+import com.syedhunain.hisaabi.ui.AdSpaceBox
 import com.syedhunain.hisaabi.ui.LocalExt
 import java.lang.ref.WeakReference
 
@@ -68,7 +70,10 @@ object Ads {
 
     val isRobolectric: Boolean get() = Build.FINGERPRINT == "robolectric"
 
-    fun allowed(prefs: Prefs): Boolean = ready && System.currentTimeMillis() > prefs.adsOffUntil
+    fun allowed(prefs: Prefs): Boolean = ready && !adFree(prefs)
+
+    /** True during a no-ads day earned with rewarded videos (no ads of any kind then). */
+    fun adFree(prefs: Prefs): Boolean = System.currentTimeMillis() <= prefs.adsOffUntil
 
     /** Ask for consent where the law needs it (Google UMP), then start the SDK. */
     private var prefsRef: Prefs? = null
@@ -279,20 +284,32 @@ object Ads {
 /** Adaptive banner that fits the screen width. Draws nothing when ads are off. */
 @Composable
 fun BannerAd(prefs: Prefs, modifier: Modifier = Modifier) {
-    if (!Ads.allowed(prefs)) return
-    BoxWithConstraints(modifier.fillMaxWidth()) {
-        val widthDp = maxWidth.value.toInt()
-        AndroidView(
-            modifier = Modifier.fillMaxWidth(),
-            factory = { ctx ->
-                AdView(ctx).apply {
-                    setAdSize(AdSize.getCurrentOrientationAnchoredAdaptiveBannerAdSize(ctx, widthDp))
-                    adUnitId = BuildConfig.AD_BANNER
-                    loadAd(AdRequest.Builder().build())
-                }
-            },
-            onRelease = { it.destroy() },
-        )
+    if (Ads.adFree(prefs)) return
+    // Until a Google ad has loaded (or when none is available), show the TO-LET box in its place.
+    var loaded by remember { mutableStateOf(false) }
+    Box(modifier.fillMaxWidth()) {
+        if (!loaded) AdSpaceBox(prefs)
+        if (Ads.allowed(prefs)) {
+            BoxWithConstraints(Modifier.fillMaxWidth()) {
+                val widthDp = maxWidth.value.toInt()
+                AndroidView(
+                    modifier = Modifier.fillMaxWidth(),
+                    factory = { ctx ->
+                        AdView(ctx).apply {
+                            setAdSize(AdSize.getCurrentOrientationAnchoredAdaptiveBannerAdSize(ctx, widthDp))
+                            adUnitId = BuildConfig.AD_BANNER
+                            adListener = object : AdListener() {
+                                override fun onAdLoaded() {
+                                    loaded = true
+                                }
+                            }
+                            loadAd(AdRequest.Builder().build())
+                        }
+                    },
+                    onRelease = { it.destroy() },
+                )
+            }
+        }
     }
 }
 

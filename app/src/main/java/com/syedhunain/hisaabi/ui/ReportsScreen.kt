@@ -131,7 +131,15 @@ fun ReportsScreen(vm: AppViewModel, onOpenKhata: (Long) -> Unit, bottomBar: @Com
     val cash by vm.cash.collectAsState()
     val cashInPeriod = cash.filter { it.date >= period.start && it.date < period.end }
 
-    Scaffold(containerColor = MaterialTheme.colorScheme.background, bottomBar = bottomBar) { pad ->
+    Scaffold(
+        containerColor = MaterialTheme.colorScheme.background,
+        bottomBar = {
+            Column {
+                BannerAd(vm.prefs)
+                bottomBar()
+            }
+        },
+    ) { pad ->
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
             contentPadding = PaddingValues(top = pad.calculateTopPadding() + 16.dp, bottom = pad.calculateBottomPadding() + 24.dp),
@@ -140,6 +148,7 @@ fun ReportsScreen(vm: AppViewModel, onOpenKhata: (Long) -> Unit, bottomBar: @Com
             item {
                 Text(s.tabReports, style = MaterialTheme.typography.headlineSmall, modifier = Modifier.padding(horizontal = 16.dp))
             }
+            item { AdSpaceBox(vm.prefs) }
             item {
                 Segmented(
                     options = listOf(s.periodDay, s.periodWeek, s.periodMonth),
@@ -201,7 +210,6 @@ fun ReportsScreen(vm: AppViewModel, onOpenKhata: (Long) -> Unit, bottomBar: @Com
             }
             item { ChartCard(bars) }
             item { ExpensesCard(cashInPeriod, cur) }
-            item { BannerAd(vm.prefs, Modifier.padding(horizontal = 16.dp)) }
             item {
                 SectionLabel(s.periodEntries, Modifier.padding(start = 20.dp, top = 6.dp))
             }

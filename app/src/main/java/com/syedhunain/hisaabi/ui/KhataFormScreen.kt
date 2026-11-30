@@ -229,6 +229,7 @@ fun KhataFormScreen(
             )
         }
 
+        AdSpaceBox(vm.prefs, Modifier.padding(top = 4.dp))
         Row(
             Modifier
                 .padding(16.dp)

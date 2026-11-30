@@ -236,10 +236,11 @@ fun KhataScreen(
         },
         bottomBar = {
             Surface(color = MaterialTheme.colorScheme.surface, shadowElevation = 8.dp) {
+                Column(Modifier.navigationBarsPadding()) {
+                AdSpaceBox(vm.prefs, Modifier.padding(top = 8.dp))
                 Row(
                     Modifier
                         .fillMaxWidth()
-                        .navigationBarsPadding()
                         .padding(16.dp),
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
@@ -251,6 +252,7 @@ fun KhataScreen(
                         text = s.got, color = ext.greenButton, up = true,
                         modifier = Modifier.weight(1f),
                     ) { onEntry(false, null) }
+                }
                 }
             }
         },

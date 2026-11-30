@@ -106,7 +106,15 @@ fun SettingsScreen(vm: AppViewModel, bottomBar: @Composable () -> Unit) {
         SetPinDialog(onSet = { prefs.setPin(it); vm.unlocked = true }, onDismiss = { setPin = false })
     }
 
-    Scaffold(containerColor = MaterialTheme.colorScheme.background, bottomBar = bottomBar) { pad ->
+    Scaffold(
+        containerColor = MaterialTheme.colorScheme.background,
+        bottomBar = {
+            Column {
+                BannerAd(prefs)
+                bottomBar()
+            }
+        },
+    ) { pad ->
         Column(
             Modifier
                 .fillMaxSize()
@@ -116,6 +124,7 @@ fun SettingsScreen(vm: AppViewModel, bottomBar: @Composable () -> Unit) {
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             Text(s.tabSettings, style = MaterialTheme.typography.headlineSmall)
+            AdSpaceBox(prefs)
 
             GoogleBackupCard(vm)
 
@@ -178,7 +187,6 @@ fun SettingsScreen(vm: AppViewModel, bottomBar: @Composable () -> Unit) {
                 Group { AdsOffRow(vm) }
             }
 
-            BannerAd(prefs, Modifier.padding(top = 4.dp))
 
             if (SHOW_SUPPORT) {
                 SupportCard()
