@@ -48,10 +48,16 @@ fun AdSpaceBox(prefs: Prefs, modifier: Modifier = Modifier) {
     val s = LocalStr.current
     val ctx = LocalContext.current
     val shape = RoundedCornerShape(12.dp)
-    Row(
+    // Solid backdrop: the box also sits in bottom bars, where the list scrolls underneath.
+    Box(
         modifier
             .fillMaxWidth()
+            .background(MaterialTheme.colorScheme.background)
             .padding(horizontal = 12.dp, vertical = 4.dp)
+    ) {
+    Row(
+        Modifier
+            .fillMaxWidth()
             .height(52.dp)
             .clip(shape)
             .background(Brand.GoldLight.copy(alpha = 0.16f))
@@ -95,5 +101,6 @@ fun AdSpaceBox(prefs: Prefs, modifier: Modifier = Modifier) {
             )
         }
         Icon(Icons.Filled.Email, contentDescription = null, tint = Brand.Gold, modifier = Modifier.size(22.dp))
+    }
     }
 }

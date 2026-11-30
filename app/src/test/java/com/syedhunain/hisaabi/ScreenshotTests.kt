@@ -7,6 +7,7 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
@@ -53,7 +54,11 @@ abstract class ShotsBase {
         val tap: androidx.compose.ui.test.TouchInjectionScope.() -> Unit = {
             click(androidx.compose.ui.geometry.Offset(width * 0.12f, height / 2f))
         }
-        if (merged.fetchSemanticsNodes().isNotEmpty()) {
+        val nodes = merged.fetchSemanticsNodes()
+        if (nodes.isNotEmpty() && nodes[0].config.contains(androidx.compose.ui.semantics.SemanticsActions.OnClick)) {
+            // Run the node's own click action, so a bar or ad box drawn over it can't catch the tap.
+            merged[0].performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
+        } else if (nodes.isNotEmpty()) {
             merged[0].performTouchInput(tap)
         } else {
             // Some buttons (e.g. the FAB) keep their label in the unmerged tree.
