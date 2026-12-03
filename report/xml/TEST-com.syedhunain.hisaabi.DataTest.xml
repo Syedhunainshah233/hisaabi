@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.syedhunain.hisaabi.DataTest" tests="4" skipped="0" failures="0" errors="0" timestamp="2026-12-03T11:31:22" hostname="ip-10-0-133-229" time="5.551">
+  <properties/>
+  <testcase name="migratesVersion1Database" classname="com.syedhunain.hisaabi.DataTest" time="5.415"/>
+  <testcase name="freshDatabaseHasOneBook" classname="com.syedhunain.hisaabi.DataTest" time="0.048"/>
+  <testcase name="backupRoundTrip" classname="com.syedhunain.hisaabi.DataTest" time="0.057"/>
+  <testcase name="oldBackupStillRestores" classname="com.syedhunain.hisaabi.DataTest" time="0.031"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>
