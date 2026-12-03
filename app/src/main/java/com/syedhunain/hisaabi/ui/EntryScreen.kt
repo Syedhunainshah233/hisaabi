@@ -258,7 +258,6 @@ fun EntryScreen(
                 }
             }
 
-            BannerAd(vm.prefs, Modifier.padding(top = 8.dp, bottom = 8.dp))
 
             Column(
                 Modifier
@@ -452,7 +451,6 @@ fun EntryScreen(
                 Spacer(Modifier.height(24.dp))
             }
 
-            AdSpaceBox(vm.prefs, Modifier.padding(top = 4.dp))
             // Save
             Row(
                 Modifier

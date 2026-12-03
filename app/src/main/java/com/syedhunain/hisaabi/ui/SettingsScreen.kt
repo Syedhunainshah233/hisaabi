@@ -124,7 +124,6 @@ fun SettingsScreen(vm: AppViewModel, bottomBar: @Composable () -> Unit) {
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             Text(s.tabSettings, style = MaterialTheme.typography.headlineSmall)
-            AdSpaceBox(prefs)
 
             GoogleBackupCard(vm)
 
@@ -183,9 +182,6 @@ fun SettingsScreen(vm: AppViewModel, bottomBar: @Composable () -> Unit) {
                 }
             }
 
-            if (Ads.ready) {
-                Group { AdsOffRow(vm) }
-            }
 
 
             if (SHOW_SUPPORT) {
@@ -225,7 +221,6 @@ private fun GoogleBackupCard(vm: AppViewModel) {
             "backup" -> vm.backupNow(token) { r ->
                 if (r == AppViewModel.BackupResult.OK) {
                     toast(ctx, s.backupDone)
-                    Ads.onBreak(ctx.findActivity(), prefs, "backup", every = 1)
                 } else toast(ctx, s.cloudError)
             }
             "restore" -> vm.findBackupToRestore(token) { r ->
@@ -308,52 +303,6 @@ private fun CardButton(text: String, enabled: Boolean, fill: Boolean = true, onC
         contentAlignment = Alignment.Center,
     ) {
         Text(text, color = Brand.EmeraldDeep, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
-    }
-}
-
-/** Rewarded videos a user watches to get one ad-free day. */
-private const val VIDEOS_FOR_AD_FREE_DAY = 5
-
-@Composable
-private fun AdsOffRow(vm: AppViewModel) {
-    val s = LocalStr.current
-    val ctx = LocalContext.current
-    val prefs = vm.prefs
-    val off = prefs.adsOffUntil > System.currentTimeMillis()
-    Row(
-        Modifier
-            .fillMaxWidth()
-            .clickable(enabled = !off) {
-                val act = ctx.findActivity() ?: return@clickable
-                Ads.showRewarded(
-                    act,
-                    onReward = {
-                        val done = prefs.rewardsWatched + 1
-                        if (done >= VIDEOS_FOR_AD_FREE_DAY) {
-                            prefs.updateRewardsWatched(0)
-                            prefs.turnAdsOffUntil(System.currentTimeMillis() + 24 * 60 * 60 * 1000L)
-                            toast(ctx, s.adsOffDone)
-                        } else {
-                            prefs.updateRewardsWatched(done)
-                            toast(ctx, s.adsOffProgress(done, VIDEOS_FOR_AD_FREE_DAY - done))
-                        }
-                    },
-                    onFailed = { toast(ctx, s.adNotReady) },
-                )
-            }
-            .padding(16.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Icon(Icons.Filled.PlayArrow, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
-        Spacer(Modifier.width(12.dp))
-        Column(Modifier.weight(1f)) {
-            Text(s.adsOffTitle, fontSize = 15.sp, fontWeight = FontWeight.Medium)
-            Text(
-                if (off) s.adsOffUntil(Fmt.dateTime(prefs.adsOffUntil))
-                else s.adsOffBody(prefs.rewardsWatched, VIDEOS_FOR_AD_FREE_DAY),
-                fontSize = 12.sp, color = LocalExt.current.muted,
-            )
-        }
     }
 }
 

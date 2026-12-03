@@ -148,7 +148,6 @@ fun ReportsScreen(vm: AppViewModel, onOpenKhata: (Long) -> Unit, bottomBar: @Com
             item {
                 Text(s.tabReports, style = MaterialTheme.typography.headlineSmall, modifier = Modifier.padding(horizontal = 16.dp))
             }
-            item { AdSpaceBox(vm.prefs) }
             item {
                 Segmented(
                     options = listOf(s.periodDay, s.periodWeek, s.periodMonth),

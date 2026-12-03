@@ -256,7 +256,7 @@ fun App(vm: AppViewModel) {
                 onBack = { pop() },
                 onSaved = {
                     pop()
-                    Ads.onBreak(activity, vm.prefs, "entry", every = 4)
+                    Ads.onBreak(activity, vm.prefs, "entry", every = 15)
                 },
             )
             Screen.Reports -> ReportsScreen(
@@ -283,7 +283,7 @@ fun App(vm: AppViewModel) {
                 onSaved = { id, isNew ->
                     if (isNew) {
                         replaceTop(Screen.KhataDetail(id))
-                        Ads.onBreak(activity, vm.prefs, "new_khata", every = 1)
+                        Ads.onBreak(activity, vm.prefs, "new_khata", every = 5)
                     } else {
                         pop()
                     }
@@ -297,7 +297,7 @@ fun App(vm: AppViewModel) {
                 onBack = { pop() },
                 onSavedAndClosed = {
                     pop()
-                    Ads.onBreak(activity, vm.prefs, "entry", every = 4)
+                    Ads.onBreak(activity, vm.prefs, "entry", every = 15)
                 },
             )
         }

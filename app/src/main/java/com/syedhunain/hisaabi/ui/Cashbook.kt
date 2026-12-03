@@ -139,7 +139,6 @@ fun CashbookScreen(
                     Text(s.bookLabel(book?.name ?: ""), fontSize = 13.sp, color = ext.muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
             }
-            item(key = "adspace") { AdSpaceBox(vm.prefs) }
             item(key = "day") {
                 Row(
                     Modifier
@@ -332,7 +331,6 @@ fun CashFormScreen(
             }
         }
 
-        BannerAd(vm.prefs, Modifier.padding(top = 8.dp, bottom = 8.dp))
 
         Column(
             Modifier
@@ -467,7 +465,6 @@ fun CashFormScreen(
             Spacer(Modifier.height(24.dp))
         }
 
-        AdSpaceBox(vm.prefs, Modifier.padding(top = 4.dp))
         Row(
             Modifier
                 .padding(16.dp)

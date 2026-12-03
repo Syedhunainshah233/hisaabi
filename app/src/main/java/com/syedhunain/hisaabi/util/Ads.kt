@@ -2,32 +2,15 @@ package com.syedhunain.hisaabi.util
 
 import android.app.Activity
 import android.content.Context
-import android.graphics.Typeface
-import android.graphics.drawable.GradientDrawable
 import android.os.Build
-import android.text.TextUtils
-import android.util.TypedValue
-import android.view.Gravity
-import android.view.View
-import android.widget.ImageView
-import android.widget.LinearLayout
-import android.widget.TextView
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.toArgb
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.viewinterop.AndroidView
-import com.google.android.gms.ads.AdListener
-import com.google.android.gms.ads.AdLoader
 import com.google.android.gms.ads.AdRequest
 import com.google.android.gms.ads.AdSize
 import com.google.android.gms.ads.AdView
@@ -37,32 +20,27 @@ import com.google.android.gms.ads.MobileAds
 import com.google.android.gms.ads.appopen.AppOpenAd
 import com.google.android.gms.ads.interstitial.InterstitialAd
 import com.google.android.gms.ads.interstitial.InterstitialAdLoadCallback
-import com.google.android.gms.ads.nativead.NativeAd
-import com.google.android.gms.ads.nativead.NativeAdOptions
-import com.google.android.gms.ads.nativead.NativeAdView
-import com.google.android.gms.ads.rewarded.RewardedAd
-import com.google.android.gms.ads.rewarded.RewardedAdLoadCallback
 import com.google.android.ump.ConsentInformation
 import com.google.android.ump.ConsentRequestParameters
 import com.unity3d.ads.metadata.MetaData
 import com.google.android.ump.UserMessagingPlatform
 import com.syedhunain.hisaabi.BuildConfig
 import com.syedhunain.hisaabi.data.Prefs
-import com.syedhunain.hisaabi.ui.AdSpaceBox
-import com.syedhunain.hisaabi.ui.LocalExt
 import java.lang.ref.WeakReference
 
 /**
  * AdMob in one place. Debug builds use Google's test ad units (see app/build.gradle.kts).
- * Rules we keep: no ads next to Diya/Liya buttons or inside forms; full-screen ads only at
- * natural breaks (app open/return, new khata, every 4th entry), never two within 20 seconds;
- * and the user can hide ads for a day by watching 5 rewarded videos.
+ * Kept light so the app stays easy to use:
+ * - banners only on the main screens and a khata's page (none in forms where you type);
+ * - full-screen ads only at app launch, every 5th new khata and every 15th entry,
+ *   and never two within 3 minutes;
+ * - no ad when coming back to the app from the background.
  */
 object Ads {
     var ready by mutableStateOf(false)
         private set
 
-    private const val MIN_GAP_MS = 20 * 1000L
+    private const val MIN_GAP_MS = 3 * 60 * 1000L
     private var interstitial: InterstitialAd? = null
     private var loadingInterstitial = false
     private var lastShownAt = 0L
@@ -70,10 +48,8 @@ object Ads {
 
     val isRobolectric: Boolean get() = Build.FINGERPRINT == "robolectric"
 
-    fun allowed(prefs: Prefs): Boolean = ready && !adFree(prefs)
-
-    /** True during a no-ads day earned with rewarded videos (no ads of any kind then). */
-    fun adFree(prefs: Prefs): Boolean = System.currentTimeMillis() <= prefs.adsOffUntil
+    @Suppress("UNUSED_PARAMETER")
+    fun allowed(prefs: Prefs): Boolean = ready
 
     /** Ask for consent where the law needs it (Google UMP), then start the SDK. */
     private var prefsRef: Prefs? = null
@@ -217,7 +193,7 @@ object Ads {
         )
     }
 
-    /** Called from the activity's onStart: app launch (coldStart) or coming back from the background. */
+    /** Called from the activity's onStart. Only a fresh app launch shows an ad; coming back does not. */
     fun onAppStart(activity: Activity, coldStart: Boolean) {
         if (isRobolectric) return
         if (suppressReturn) {
@@ -231,9 +207,7 @@ object Ads {
                 launchDeadline = 0L
                 showAppOpen(activity)
             }
-            return
         }
-        showAppOpen(activity)
     }
 
     private fun showAppOpen(activity: Activity) {
@@ -261,183 +235,24 @@ object Ads {
         suppressNextReturn()
         ad.show(activity)
     }
-
-    /** Rewarded video. [onReward] runs only if the user watched it. */
-    fun showRewarded(activity: Activity, onReward: () -> Unit, onFailed: () -> Unit) {
-        if (!ready) {
-            onFailed(); return
-        }
-        RewardedAd.load(
-            activity, BuildConfig.AD_REWARDED, AdRequest.Builder().build(),
-            object : RewardedAdLoadCallback() {
-                override fun onAdLoaded(ad: RewardedAd) {
-                    suppressNextReturn()
-                    ad.show(activity) { onReward() }
-                }
-
-                override fun onAdFailedToLoad(error: LoadAdError) = onFailed()
-            },
-        )
-    }
 }
 
 /** Adaptive banner that fits the screen width. Draws nothing when ads are off. */
 @Composable
 fun BannerAd(prefs: Prefs, modifier: Modifier = Modifier) {
-    if (Ads.adFree(prefs)) return
-    // Until a Google ad has loaded (or when none is available), show the TO-LET box in its place.
-    var loaded by remember { mutableStateOf(false) }
-    Box(modifier.fillMaxWidth()) {
-        if (!loaded) AdSpaceBox(prefs)
-        if (Ads.allowed(prefs)) {
-            BoxWithConstraints(Modifier.fillMaxWidth()) {
-                val widthDp = maxWidth.value.toInt()
-                AndroidView(
-                    modifier = Modifier.fillMaxWidth(),
-                    factory = { ctx ->
-                        AdView(ctx).apply {
-                            setAdSize(AdSize.getCurrentOrientationAnchoredAdaptiveBannerAdSize(ctx, widthDp))
-                            adUnitId = BuildConfig.AD_BANNER
-                            adListener = object : AdListener() {
-                                override fun onAdLoaded() {
-                                    loaded = true
-                                }
-                            }
-                            loadAd(AdRequest.Builder().build())
-                        }
-                    },
-                    onRelease = { it.destroy() },
-                )
-            }
-        }
-    }
-}
-
-/** Native ad styled like a Hisaabi list row, with a clear "Ad" label. */
-@Composable
-fun NativeAdRow(prefs: Prefs, modifier: Modifier = Modifier) {
     if (!Ads.allowed(prefs)) return
-    val ctx = LocalContext.current
-    var ad by remember { mutableStateOf<NativeAd?>(null) }
-    DisposableEffect(Unit) {
-        var loaded: NativeAd? = null
-        val loader = AdLoader.Builder(ctx, BuildConfig.AD_NATIVE)
-            .forNativeAd { loaded = it; ad = it }
-            .withAdListener(object : AdListener() {})
-            .withNativeAdOptions(NativeAdOptions.Builder().build())
-            .build()
-        loader.loadAd(AdRequest.Builder().build())
-        onDispose { loaded?.destroy() }
+    BoxWithConstraints(modifier.fillMaxWidth()) {
+        val widthDp = maxWidth.value.toInt()
+        AndroidView(
+            modifier = Modifier.fillMaxWidth(),
+            factory = { ctx ->
+                AdView(ctx).apply {
+                    setAdSize(AdSize.getCurrentOrientationAnchoredAdaptiveBannerAdSize(ctx, widthDp))
+                    adUnitId = BuildConfig.AD_BANNER
+                    loadAd(AdRequest.Builder().build())
+                }
+            },
+            onRelease = { it.destroy() },
+        )
     }
-    val current = ad ?: return
-    val colors = NativeColors(
-        card = MaterialTheme.colorScheme.surface.toArgb(),
-        text = MaterialTheme.colorScheme.onSurface.toArgb(),
-        muted = LocalExt.current.muted.toArgb(),
-        button = MaterialTheme.colorScheme.primary.toArgb(),
-        onButton = MaterialTheme.colorScheme.onPrimary.toArgb(),
-        badge = 0xFFE8C977.toInt(),
-        onBadge = 0xFF0B3F35.toInt(),
-    )
-    AndroidView(
-        modifier = modifier.fillMaxWidth(),
-        factory = { c -> buildNativeView(c, colors) },
-        update = { v -> bindNative(v, current) },
-    )
-}
-
-private data class NativeColors(
-    val card: Int, val text: Int, val muted: Int, val button: Int, val onButton: Int, val badge: Int, val onBadge: Int,
-)
-
-private fun Context.dp(v: Int): Int =
-    TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, v.toFloat(), resources.displayMetrics).toInt()
-
-private fun buildNativeView(c: Context, colors: NativeColors): NativeAdView {
-    val root = NativeAdView(c)
-    val row = LinearLayout(c).apply {
-        orientation = LinearLayout.HORIZONTAL
-        gravity = Gravity.CENTER_VERTICAL
-        setPadding(c.dp(16), c.dp(14), c.dp(12), c.dp(14))
-        background = GradientDrawable().apply {
-            setColor(colors.card); cornerRadius = c.dp(16).toFloat()
-        }
-    }
-    val icon = ImageView(c).apply {
-        layoutParams = LinearLayout.LayoutParams(c.dp(44), c.dp(44)).apply { marginEnd = c.dp(12) }
-        scaleType = ImageView.ScaleType.CENTER_CROP
-        clipToOutline = true
-        background = GradientDrawable().apply { cornerRadius = c.dp(10).toFloat(); setColor(0x11000000) }
-    }
-    val texts = LinearLayout(c).apply {
-        orientation = LinearLayout.VERTICAL
-        layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
-    }
-    val titleRow = LinearLayout(c).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
-    val badge = TextView(c).apply {
-        text = "Ad"
-        setTextColor(colors.onBadge)
-        setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f)
-        typeface = Typeface.DEFAULT_BOLD
-        setPadding(c.dp(6), c.dp(1), c.dp(6), c.dp(1))
-        background = GradientDrawable().apply { setColor(colors.badge); cornerRadius = c.dp(6).toFloat() }
-        layoutParams = LinearLayout.LayoutParams(
-            LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT,
-        ).apply { marginEnd = c.dp(6) }
-    }
-    val headline = TextView(c).apply {
-        setTextColor(colors.text)
-        setTextSize(TypedValue.COMPLEX_UNIT_SP, 15f)
-        typeface = Typeface.DEFAULT_BOLD
-        maxLines = 1
-        ellipsize = TextUtils.TruncateAt.END
-    }
-    val body = TextView(c).apply {
-        setTextColor(colors.muted)
-        setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
-        maxLines = 1
-        ellipsize = TextUtils.TruncateAt.END
-    }
-    val cta = TextView(c).apply {
-        setTextColor(colors.onButton)
-        setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
-        typeface = Typeface.DEFAULT_BOLD
-        maxLines = 1
-        setPadding(c.dp(12), c.dp(8), c.dp(12), c.dp(8))
-        background = GradientDrawable().apply { setColor(colors.button); cornerRadius = c.dp(10).toFloat() }
-        layoutParams = LinearLayout.LayoutParams(
-            LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT,
-        ).apply { marginStart = c.dp(8) }
-    }
-    titleRow.addView(badge)
-    titleRow.addView(headline)
-    texts.addView(titleRow)
-    texts.addView(body)
-    row.addView(icon)
-    row.addView(texts)
-    row.addView(cta)
-    root.addView(row)
-    root.iconView = icon
-    root.headlineView = headline
-    root.bodyView = body
-    root.callToActionView = cta
-    return root
-}
-
-private fun bindNative(view: NativeAdView, ad: NativeAd) {
-    (view.headlineView as TextView).text = ad.headline
-    (view.bodyView as TextView).apply {
-        text = ad.body
-        visibility = if (ad.body.isNullOrBlank()) View.GONE else View.VISIBLE
-    }
-    (view.callToActionView as TextView).apply {
-        text = ad.callToAction
-        visibility = if (ad.callToAction.isNullOrBlank()) View.GONE else View.VISIBLE
-    }
-    (view.iconView as ImageView).apply {
-        val d = ad.icon?.drawable
-        setImageDrawable(d)
-        visibility = if (d == null) View.GONE else View.VISIBLE
-    }
-    view.setNativeAd(ad)
 }

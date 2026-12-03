@@ -138,7 +138,6 @@ fun KhataFormScreen(
             Text(if (khataId == null) s.createKhata else s.editKhata, style = MaterialTheme.typography.titleLarge)
         }
 
-        BannerAd(vm.prefs, Modifier.padding(top = 8.dp))
 
         Column(
             Modifier
@@ -229,7 +228,6 @@ fun KhataFormScreen(
             )
         }
 
-        AdSpaceBox(vm.prefs, Modifier.padding(top = 4.dp))
         Row(
             Modifier
                 .padding(16.dp)

@@ -57,7 +57,6 @@ import com.syedhunain.hisaabi.KhataItem
 import com.syedhunain.hisaabi.data.Khata
 import java.time.LocalDate
 import com.syedhunain.hisaabi.util.BannerAd
-import com.syedhunain.hisaabi.util.NativeAdRow
 
 @Composable
 fun HomeScreen(
@@ -180,8 +179,6 @@ fun HomeScreen(
                 }
             }
 
-            item(key = "adspace") { AdSpaceBox(vm.prefs) }
-
             item(key = "search") {
                 AnimatedVisibility(
                     visible = searching,
@@ -259,15 +256,6 @@ fun HomeScreen(
                                 onClick = { onOpen(item.khata.id) },
                             )
                         }
-                    }
-                }
-                val lastGroup = g == groups.lastIndex
-                if (!lastGroup || shown.size >= 3) {
-                    item(key = "native_ad_$g") {
-                        NativeAdRow(
-                            vm.prefs,
-                            Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 12.dp),
-                        )
                     }
                 }
             }

@@ -237,7 +237,6 @@ fun KhataScreen(
         bottomBar = {
             Surface(color = MaterialTheme.colorScheme.surface, shadowElevation = 8.dp) {
                 Column(Modifier.navigationBarsPadding()) {
-                AdSpaceBox(vm.prefs, Modifier.padding(top = 8.dp), backdrop = MaterialTheme.colorScheme.surface)
                 Row(
                     Modifier
                         .fillMaxWidth()
