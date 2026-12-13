@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.syedhunain.hisaabi.SmallScreenEnglish" tests="1" skipped="0" failures="0" errors="0" timestamp="2026-12-13T06:07:05" hostname="runnervm5g69j" time="3.624">
+  <properties/>
+  <testcase name="english_small_light_and_dark" classname="com.syedhunain.hisaabi.SmallScreenEnglish" time="3.624"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>
