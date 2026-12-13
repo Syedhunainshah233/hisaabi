@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.syedhunain.hisaabi.PhoneScreens" tests="1" skipped="0" failures="0" errors="0" timestamp="2026-12-13T06:15:20" hostname="ip-10-0-131-240" time="12.428">
+  <properties/>
+  <testcase name="romanUrdu_light_and_dark" classname="com.syedhunain.hisaabi.PhoneScreens" time="12.428"/>
+  <system-out><![CDATA[View.captureToImage Could not find window for view. Falling back to View#draw instead of PixelCopy(If you are using Material3 dialogs, this is expected).
+View.captureToImage Could not find window for view. Falling back to View#draw instead of PixelCopy(If you are using Material3 dialogs, this is expected).
+]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>
