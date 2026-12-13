@@ -216,17 +216,17 @@ private fun GoogleBackupCard(vm: AppViewModel) {
         }
         when (action) {
             "signin" -> vm.onSignedIn(token, lookForBackup = true) { r ->
-                if (r != AppViewModel.BackupResult.OK) toast(ctx, s.cloudError)
+                if (r != AppViewModel.BackupResult.OK) toast(ctx, s.cloudErrorFor(vm.lastCloudError))
             }
             "backup" -> vm.backupNow(token) { r ->
                 if (r == AppViewModel.BackupResult.OK) {
                     toast(ctx, s.backupDone)
-                } else toast(ctx, s.cloudError)
+                } else toast(ctx, s.cloudErrorFor(vm.lastCloudError))
             }
             "restore" -> vm.findBackupToRestore(token) { r ->
                 when (r) {
                     AppViewModel.BackupResult.NO_BACKUP -> toast(ctx, s.noBackup)
-                    AppViewModel.BackupResult.ERROR -> toast(ctx, s.cloudError)
+                    AppViewModel.BackupResult.ERROR -> toast(ctx, s.cloudErrorFor(vm.lastCloudError))
                     else -> Unit
                 }
             }

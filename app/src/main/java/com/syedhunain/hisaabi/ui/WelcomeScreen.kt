@@ -43,7 +43,7 @@ fun WelcomeScreen(vm: AppViewModel) {
         } else {
             vm.onSignedIn(token, lookForBackup = true) { r ->
                 if (r == AppViewModel.BackupResult.OK) vm.prefs.markWelcomeSeen()
-                else toast(ctx, s.cloudError)
+                else toast(ctx, s.cloudErrorFor(vm.lastCloudError))
             }
         }
     }

@@ -176,6 +176,21 @@ class Str(val romanUrdu: Boolean) {
     val backupDone get() = t("Backup saved to Google Drive", "Google Drive mein backup ho gaya")
     val restoreDone get() = t("Your records are back", "Aap ka hisaab wapas aa gaya")
     val noBackup get() = t("No backup found in this Google account", "Is Google account mein koi backup nahi mila")
+    /** Error text for a failed backup/restore, using Google's reason when there is one. */
+    fun cloudErrorFor(reason: String?): String = when (reason) {
+        null -> cloudError
+        "storageQuotaExceeded", "quotaExceeded" -> t(
+            "Your Google storage is full, so the backup could not be saved. Free up space in Google Drive / Gmail / Photos and try again.",
+            "Aap ki Google storage bhar gayi hai, is liye backup save nahi hua. Google Drive / Gmail / Photos mein jagah khaali kar ke dobara koshish karein."
+        )
+        "insufficientPermissions", "insufficientScopes", "ACCESS_TOKEN_SCOPE_INSUFFICIENT", "PERMISSION_DENIED" -> t(
+            "Google did not give permission for Drive backup. Sign out, sign in again and tick the Google Drive permission.",
+            "Google ne Drive backup ki ijazat nahi di. Sign out kar ke dobara sign in karein aur Google Drive wali ijazat par tick karein."
+        )
+        "authError", "UNAUTHENTICATED" -> t("Google sign-in expired. Please try again.", "Google login ki muddat khatam ho gayi. Dobara koshish karein.")
+        "userRateLimitExceeded", "rateLimitExceeded", "RESOURCE_EXHAUSTED" -> t("Google is busy. Try again in a few minutes.", "Google abhi masroof hai. Kuch minute baad koshish karein.")
+        else -> "$cloudError ($reason)"
+    }
     val cloudError get() = t("Could not reach Google. Check internet and try again.", "Google se rabta nahi hua. Internet check kar ke dobara koshish karein.")
     val signInFailed get() = t("Google sign-in was cancelled", "Google login nahi hua")
     val backupFound get() = t("Backup found!", "Backup mil gaya!")

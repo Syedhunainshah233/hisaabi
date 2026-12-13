@@ -113,7 +113,7 @@ fun RestoreDialog(vm: AppViewModel) {
         confirmButton = {
             TextButton(onClick = {
                 vm.confirmRestore { r ->
-                    toast(ctx, if (r == AppViewModel.BackupResult.OK) s.restoreDone else s.cloudError)
+                    toast(ctx, if (r == AppViewModel.BackupResult.OK) s.restoreDone else s.cloudErrorFor(vm.lastCloudError))
                 }
             }) { Text(s.restoreNow) }
         },

@@ -20,6 +20,9 @@ import java.net.URL
 import java.net.URLEncoder
 import java.time.Instant
 
+/** A Drive request that Google refused. [reason] is Google's own code, e.g. "storageQuotaExceeded". */
+class DriveError(val code: Int, val reason: String) : IOException("HTTP $code $reason")
+
 /** Info about the backup file kept in the user's hidden Drive app folder. */
 data class BackupInfo(val id: String, val modifiedAt: Long, val size: Long)
 
@@ -53,7 +56,13 @@ object GoogleDrive {
         val code = responseCode
         val stream = if (code in 200..299) inputStream else errorStream
         val text = stream?.bufferedReader()?.use { it.readText() } ?: ""
-        if (code !in 200..299) throw IOException("HTTP $code: ${text.take(300)}")
+        if (code !in 200..299) {
+            val err = runCatching { JSONObject(text).optJSONObject("error") }.getOrNull()
+            val reason = err?.optJSONArray("errors")?.optJSONObject(0)?.optString("reason")?.takeIf { it.isNotBlank() }
+                ?: err?.optString("status")?.takeIf { it.isNotBlank() }
+                ?: "http$code"
+            throw DriveError(code, reason)
+        }
         return text
     }
 

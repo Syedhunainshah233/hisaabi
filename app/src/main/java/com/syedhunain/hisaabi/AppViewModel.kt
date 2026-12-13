@@ -15,6 +15,7 @@ import com.syedhunain.hisaabi.data.Txn
 import com.syedhunain.hisaabi.util.BackupData
 import com.syedhunain.hisaabi.util.BackupInfo
 import com.syedhunain.hisaabi.util.BackupJson
+import com.syedhunain.hisaabi.util.DriveError
 import com.syedhunain.hisaabi.util.GoogleDrive
 import com.syedhunain.hisaabi.util.HisaabiWidget
 import com.syedhunain.hisaabi.util.Photos
@@ -135,6 +136,10 @@ class AppViewModel(private val app: Application) : AndroidViewModel(app) {
     var cloudBusy by mutableStateOf(false)
         private set
 
+    /** Google's reason for the last failed Drive call (null = no reason / network). */
+    var lastCloudError by mutableStateOf<String?>(null)
+        private set
+
     /** A backup found in Drive that the user may restore (shown as a dialog). */
     var restoreOffer by mutableStateOf<BackupInfo?>(null)
         private set
@@ -159,6 +164,7 @@ class AppViewModel(private val app: Application) : AndroidViewModel(app) {
                 }
                 onDone(BackupResult.OK)
             } catch (e: Exception) {
+                lastCloudError = (e as? DriveError)?.reason
                 onDone(BackupResult.ERROR)
             } finally {
                 cloudBusy = false
@@ -174,6 +180,7 @@ class AppViewModel(private val app: Application) : AndroidViewModel(app) {
                 prefs.markBackup(System.currentTimeMillis())
                 onDone(BackupResult.OK)
             } catch (e: Exception) {
+                lastCloudError = (e as? DriveError)?.reason
                 onDone(BackupResult.ERROR)
             } finally {
                 cloudBusy = false
@@ -203,6 +210,7 @@ class AppViewModel(private val app: Application) : AndroidViewModel(app) {
                     onDone(BackupResult.OK)
                 }
             } catch (e: Exception) {
+                lastCloudError = (e as? DriveError)?.reason
                 onDone(BackupResult.ERROR)
             } finally {
                 cloudBusy = false
@@ -231,6 +239,7 @@ class AppViewModel(private val app: Application) : AndroidViewModel(app) {
                 selectBook(d.books.firstOrNull()?.id ?: 1L)
                 onDone(BackupResult.OK)
             } catch (e: Exception) {
+                lastCloudError = (e as? DriveError)?.reason
                 onDone(BackupResult.ERROR)
             } finally {
                 offerToken = null
