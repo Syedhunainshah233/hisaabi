@@ -13,8 +13,8 @@ android {
         applicationId = "com.syedhunain.hisaabi"
         minSdk = 26
         targetSdk = 36
-        versionCode = 14
-        versionName = "1.2.3"
+        versionCode = 15
+        versionName = "1.2.4"
     }
 
     // Release (upload) key comes from GitHub Actions secrets; it is never stored in the repo.
@@ -50,11 +50,11 @@ android {
         }
         release {
             // Real Hisaabi ad units (AdMob account SyedTechdevelopers).
-            buildConfigField("String", "AD_BANNER", "\"ca-app-pub-8064134362670148/4698155188\"")
-            buildConfigField("String", "AD_NATIVE", "\"ca-app-pub-8064134362670148/9674937660\"")
-            buildConfigField("String", "AD_INTERSTITIAL", "\"ca-app-pub-8064134362670148/8235356774\"")
-            buildConfigField("String", "AD_REWARDED", "\"ca-app-pub-8064134362670148/9548438440\"")
-            buildConfigField("String", "AD_APP_OPEN", "\"ca-app-pub-8064134362670148/5488261162\"")
+            buildConfigField("String", "AD_BANNER", "\"ca-app-pub-7604050653942088/7915612366\"")
+            buildConfigField("String", "AD_NATIVE", "\"ca-app-pub-7604050653942088/1552404053\"")
+            buildConfigField("String", "AD_INTERSTITIAL", "\"ca-app-pub-7604050653942088/1653456341\"")
+            buildConfigField("String", "AD_REWARDED", "\"ca-app-pub-7604050653942088/9340374673\"")
+            buildConfigField("String", "AD_APP_OPEN", "\"ca-app-pub-7604050653942088/9239322386\"")
             if (releaseKeystore != null) signingConfig = signingConfigs.getByName("release")
             // R8: shrink + obfuscate (Play flags apps with no code optimization)
             isMinifyEnabled = true
