@@ -22,7 +22,6 @@ import com.google.android.gms.ads.interstitial.InterstitialAd
 import com.google.android.gms.ads.interstitial.InterstitialAdLoadCallback
 import com.google.android.ump.ConsentInformation
 import com.google.android.ump.ConsentRequestParameters
-import com.unity3d.ads.metadata.MetaData
 import com.google.android.ump.UserMessagingPlatform
 import com.syedhunain.hisaabi.BuildConfig
 import com.syedhunain.hisaabi.data.Prefs
@@ -78,20 +77,6 @@ object Ads {
     private fun initSdk(activity: Activity) {
         if (initStarted) return
         initStarted = true
-        // Unity Ads (through AdMob mediation) does not get the consent choice from Google
-        // automatically. Where a consent message is required (EEA/UK), only allow
-        // non-personalised Unity ads.
-        runCatching {
-            val consent = UserMessagingPlatform.getConsentInformation(activity)
-            if (consent.privacyOptionsRequirementStatus ==
-                ConsentInformation.PrivacyOptionsRequirementStatus.REQUIRED
-            ) {
-                MetaData(activity.applicationContext).apply {
-                    set("gdpr.consent", false)
-                    commit()
-                }
-            }
-        }
         runCatching {
             MobileAds.initialize(activity.applicationContext) {
                 ready = true
