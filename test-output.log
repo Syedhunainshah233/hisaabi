@@ -1,0 +1,50 @@
+Starting a Gradle Daemon (subsequent builds will be faster)
+> Task :app:checkKotlinGradlePluginConfigurationErrors SKIPPED
+> Task :app:preBuild UP-TO-DATE
+> Task :app:preDebugBuild UP-TO-DATE
+> Task :app:generateDebugBuildConfig
+> Task :app:generateDebugResValues
+> Task :app:checkDebugAarMetadata
+> Task :app:mapDebugSourceSetPaths
+> Task :app:generateDebugResources
+> Task :app:packageDebugResources
+> Task :app:createDebugCompatibleScreenManifests
+> Task :app:extractDeepLinksDebug
+> Task :app:mergeDebugResources
+> Task :app:parseDebugLocalResources
+> Task :app:processDebugMainManifest
+> Task :app:processDebugManifest
+> Task :app:preDebugUnitTestBuild UP-TO-DATE
+> Task :app:processDebugManifestForPackage
+> Task :app:javaPreCompileDebugUnitTest
+> Task :app:javaPreCompileDebug
+> Task :app:mergeDebugShaders
+> Task :app:compileDebugShaders NO-SOURCE
+> Task :app:generateDebugAssets UP-TO-DATE
+> Task :app:mergeDebugAssets
+> Task :app:processDebugResources
+> Task :app:packageDebugUnitTestForUnitTest
+> Task :app:generateDebugUnitTestConfig
+> Task :app:kspDebugKotlin
+> Task :app:compileDebugKotlin
+> Task :app:compileDebugJavaWithJavac
+> Task :app:bundleDebugClassesToRuntimeJar
+> Task :app:bundleDebugClassesToCompileJar
+> Task :app:processDebugJavaRes
+> Task :app:kspDebugUnitTestKotlin
+> Task :app:compileDebugUnitTestKotlin
+> Task :app:compileDebugUnitTestJavaWithJavac NO-SOURCE
+> Task :app:processDebugUnitTestJavaRes
+OpenGLRenderer W 12-24 05:48:49  2450  2505 Trying to start new animators on 0x7f311e51da70 (UnprojectedRipple) without an animation handle!
+OpenGLRenderer W 12-24 05:48:49  2450  2505 Trying to start new animators on 0x7f311e51da70 (UnprojectedRipple) without an animation handle!
+OpenGLRenderer W 12-24 05:48:50  2450  2505 Trying to start new animators on 0x7f311e51da70 (UnprojectedRipple) without an animation handle!
+OpenGLRenderer W 12-24 05:48:53  2450  2505 Trying to start new animators on 0x7f311e51da70 (UnprojectedRipple) without an animation handle!
+OpenGLRenderer W 12-24 05:48:53  2450  2505 Trying to start new animators on 0x7f311e51da70 (UnprojectedRipple) without an animation handle!
+OpenGLRenderer W 12-24 05:48:54  2450  2505 Trying to start new animators on 0x7f311e51da70 (UnprojectedRipple) without an animation handle!
+OpenGLRenderer W 12-24 05:48:57  2450  2505 Trying to start new animators on 0x7f311e9ab890 (UnprojectedRipple) without an animation handle!
+OpenGLRenderer W 12-24 05:48:58  2450  2505 Trying to start new animators on 0x7f311e9ab890 (UnprojectedRipple) without an animation handle!
+> Task :app:testDebugUnitTest
+gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/tests-1798091267533.json
+
+BUILD SUCCESSFUL in 1m 21s
+30 actionable tasks: 30 executed

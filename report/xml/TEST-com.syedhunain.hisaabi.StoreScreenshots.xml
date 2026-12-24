@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.syedhunain.hisaabi.StoreScreenshots" tests="2" skipped="0" failures="0" errors="0" timestamp="2026-12-24T05:48:59" hostname="runnervmee2he" time="4.029">
+  <properties/>
+  <testcase name="storeShotsEnglish" classname="com.syedhunain.hisaabi.StoreScreenshots" time="2.134"/>
+  <testcase name="storeShots" classname="com.syedhunain.hisaabi.StoreScreenshots" time="1.895"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>
