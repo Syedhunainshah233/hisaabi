@@ -7,6 +7,7 @@ import androidx.compose.material3.CircularProgressIndicator
 import com.syedhunain.hisaabi.BuildConfig
 import com.syedhunain.hisaabi.util.Ads
 import com.syedhunain.hisaabi.util.BannerAd
+import com.syedhunain.hisaabi.util.Calc
 import com.syedhunain.hisaabi.util.Bio
 import androidx.compose.runtime.collectAsState
 import androidx.compose.foundation.background
@@ -436,13 +437,13 @@ private fun SetPinDialog(onSet: (String) -> Unit, onDismiss: () -> Unit) {
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 OutlinedTextField(
-                    value = pin, onValueChange = { v -> pin = v.filter { it.isDigit() }.take(4); error = false },
+                    value = pin, onValueChange = { v -> pin = Calc.digitsOnly(v).take(4); error = false },
                     label = { Text(s.newPin) }, singleLine = true,
                     visualTransformation = PasswordVisualTransformation(),
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
                 )
                 OutlinedTextField(
-                    value = pin2, onValueChange = { v -> pin2 = v.filter { it.isDigit() }.take(4); error = false },
+                    value = pin2, onValueChange = { v -> pin2 = Calc.digitsOnly(v).take(4); error = false },
                     label = { Text(s.confirmPin) }, singleLine = true,
                     visualTransformation = PasswordVisualTransformation(),
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),

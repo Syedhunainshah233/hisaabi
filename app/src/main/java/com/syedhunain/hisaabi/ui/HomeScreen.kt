@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
@@ -47,6 +48,10 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import kotlinx.coroutines.delay
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -57,6 +62,7 @@ import com.syedhunain.hisaabi.KhataItem
 import com.syedhunain.hisaabi.data.Khata
 import java.time.LocalDate
 import com.syedhunain.hisaabi.util.BannerAd
+import com.syedhunain.hisaabi.util.Calc
 
 @Composable
 fun HomeScreen(
@@ -76,6 +82,14 @@ fun HomeScreen(
     var typeTab by rememberSaveable { mutableIntStateOf(0) }
     var switchBook by remember { mutableStateOf(false) }
     val book by vm.currentBook.collectAsState()
+    val searchFocus = remember { FocusRequester() }
+    // Opening search brings the keyboard up straight away.
+    LaunchedEffect(searching) {
+        if (searching) {
+            delay(200)
+            runCatching { searchFocus.requestFocus() }
+        }
+    }
 
     if (switchBook) {
         BookSwitcher(vm, onDismiss = { switchBook = false })
@@ -100,11 +114,11 @@ fun HomeScreen(
     val totalGet = ofType.filter { it.balance > 0 }.sumOf { it.balance }
     val totalGive = ofType.filter { it.balance < 0 }.sumOf { -it.balance }
 
-    val qDigits = query.filter { it.isDigit() }
+    val qDigits = Calc.digitsOnly(query)
     val shown = ofType.filter { item ->
         val matchesQuery = query.isBlank() ||
             item.khata.name.contains(query.trim(), ignoreCase = true) ||
-            (qDigits.isNotEmpty() && item.khata.phone.filter { it.isDigit() }.contains(qDigits))
+            (qDigits.isNotEmpty() && Calc.digitsOnly(item.khata.phone).contains(qDigits))
         val matchesFilter = when (filter) {
             1 -> item.balance > 0
             2 -> item.balance < 0
@@ -194,7 +208,8 @@ fun HomeScreen(
                         shape = RoundedCornerShape(14.dp),
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(horizontal = 16.dp, vertical = 8.dp),
+                            .padding(horizontal = 16.dp, vertical = 8.dp)
+                            .focusRequester(searchFocus),
                     )
                 }
             }
@@ -240,22 +255,17 @@ fun HomeScreen(
                 }
             }
 
-            // Rows in groups of 6, with a native ad between groups (and one at the end of short lists).
-            val groups = shown.chunked(6)
-            groups.forEachIndexed { g, group ->
-                items(group, key = { it.khata.id }) { item ->
-                    val i = group.indexOf(item)
-                    val index = g * 6 + i
-                    Box(Modifier.animateItem()) {
-                        StaggerIn(index) {
-                            KhataRow(
-                                item = item,
-                                currency = cur,
-                                first = i == 0,
-                                last = i == group.lastIndex,
-                                onClick = { onOpen(item.khata.id) },
-                            )
-                        }
+            // One continuous card of rows.
+            itemsIndexed(shown, key = { _, item -> item.khata.id }) { index, item ->
+                Box(Modifier.animateItem()) {
+                    StaggerIn(index) {
+                        KhataRow(
+                            item = item,
+                            currency = cur,
+                            first = index == 0,
+                            last = index == shown.lastIndex,
+                            onClick = { onOpen(item.khata.id) },
+                        )
                     }
                 }
             }

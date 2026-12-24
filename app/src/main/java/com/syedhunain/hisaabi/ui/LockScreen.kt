@@ -3,6 +3,8 @@ package com.syedhunain.hisaabi.ui
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.keyframes
 import androidx.compose.foundation.background
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -82,6 +84,8 @@ fun LockScreen(check: (String) -> Boolean, onUnlocked: () -> Unit, onBio: (() ->
         Modifier
             .fillMaxSize()
             .background(Brand.EmeraldDeep)
+            // Shown over the app: swallow taps so nothing underneath can be pressed.
+            .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { }
             .padding(24.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,

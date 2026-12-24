@@ -2,6 +2,8 @@ package com.syedhunain.hisaabi.util
 
 import android.app.Activity
 import android.content.Context
+import android.content.ContextWrapper
+import android.view.ViewGroup
 import android.os.Build
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -30,7 +32,7 @@ import java.lang.ref.WeakReference
 /**
  * AdMob in one place. Debug builds use Google's test ad units (see app/build.gradle.kts).
  * Kept light so the app stays easy to use:
- * - banners only on the main screens and a khata's page (none in forms where you type);
+ * - one banner that stays on screen as you move around the app (it never reloads per page);
  * - full-screen ads only at app launch, every 5th new khata and every 15th entry,
  *   and never two within 3 minutes;
  * - no ad when coming back to the app from the background.
@@ -222,7 +224,45 @@ object Ads {
     }
 }
 
-/** Adaptive banner that fits the screen width. Draws nothing when ads are off. */
+/**
+ * One banner for the whole app. The same AdView moves from screen to screen, so changing pages
+ * never reloads it or leaves an empty gap. It is rebuilt only if the activity or width changes.
+ */
+internal object SharedBanner {
+    private var adView: AdView? = null
+    private var owner: WeakReference<Activity>? = null
+    private var widthDp = 0
+
+    fun attach(ctx: Context, width: Int): AdView {
+        val activity = ctx.findActivityOrNull()
+        var v = adView
+        if (v == null || owner?.get() !== activity || widthDp != width) {
+            v?.let { old ->
+                (old.parent as? ViewGroup)?.removeView(old)
+                runCatching { old.destroy() }
+            }
+            v = AdView(ctx).apply {
+                setAdSize(AdSize.getCurrentOrientationAnchoredAdaptiveBannerAdSize(ctx, width))
+                adUnitId = BuildConfig.AD_BANNER
+                loadAd(AdRequest.Builder().build())
+            }
+            adView = v
+            owner = WeakReference(activity)
+            widthDp = width
+        }
+        // Take it from the previous screen (if any) and give it to this one.
+        (v.parent as? ViewGroup)?.removeView(v)
+        return v
+    }
+
+    private tailrec fun Context.findActivityOrNull(): Activity? = when (this) {
+        is Activity -> this
+        is ContextWrapper -> baseContext.findActivityOrNull()
+        else -> null
+    }
+}
+
+/** The app's banner. Every screen shows the same loaded ad, so it stays put when pages change. */
 @Composable
 fun BannerAd(prefs: Prefs, modifier: Modifier = Modifier) {
     if (!Ads.allowed(prefs)) return
@@ -230,14 +270,9 @@ fun BannerAd(prefs: Prefs, modifier: Modifier = Modifier) {
         val widthDp = maxWidth.value.toInt()
         AndroidView(
             modifier = Modifier.fillMaxWidth(),
-            factory = { ctx ->
-                AdView(ctx).apply {
-                    setAdSize(AdSize.getCurrentOrientationAnchoredAdaptiveBannerAdSize(ctx, widthDp))
-                    adUnitId = BuildConfig.AD_BANNER
-                    loadAd(AdRequest.Builder().build())
-                }
-            },
-            onRelease = { it.destroy() },
+            factory = { ctx -> SharedBanner.attach(ctx, widthDp) },
+            // Keep the ad alive: the next screen picks the same view up.
+            onRelease = { },
         )
     }
 }

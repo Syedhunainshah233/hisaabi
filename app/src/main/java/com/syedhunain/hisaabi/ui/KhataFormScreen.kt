@@ -59,6 +59,7 @@ import com.syedhunain.hisaabi.AppViewModel
 import com.syedhunain.hisaabi.data.Khata
 import com.syedhunain.hisaabi.util.Ads
 import com.syedhunain.hisaabi.util.BannerAd
+import com.syedhunain.hisaabi.util.Calc
 
 /** Opens the system contact picker on phone numbers; no contacts permission needed. */
 private class PickPhone : ActivityResultContract<Unit, Uri?>() {
@@ -81,6 +82,11 @@ private fun readContact(ctx: Context, uri: Uri): Pair<String, String>? = runCatc
         if (c.moveToFirst()) (c.getString(0) ?: "") to (c.getString(1) ?: "") else null
     }
 }.getOrNull()
+
+/** Keeps digits (any keyboard, as 0-9), +, space and dash; max 20 characters. */
+private fun cleanPhone(v: String): String =
+    v.map { Calc.asciiDigit(it) }.filter { it in '0'..'9' || it == '+' || it == ' ' || it == '-' }
+        .joinToString("").trim().take(20)
 
 @Composable
 fun KhataFormScreen(
@@ -119,8 +125,8 @@ fun KhataFormScreen(
     val picker = rememberLauncherForActivityResult(PickPhone()) { uri ->
         if (uri != null) {
             readContact(ctx, uri)?.let { (n, p) ->
-                if (name.isBlank()) name = n
-                phone = p
+                if (name.isBlank()) name = n.take(50)
+                phone = cleanPhone(p)
             }
         }
     }
@@ -138,6 +144,7 @@ fun KhataFormScreen(
             Text(if (khataId == null) s.createKhata else s.editKhata, style = MaterialTheme.typography.titleLarge)
         }
 
+        BannerAd(vm.prefs, Modifier.padding(top = 4.dp))
 
         Column(
             Modifier
@@ -158,7 +165,7 @@ fun KhataFormScreen(
             )
             OutlinedTextField(
                 value = phone,
-                onValueChange = { v -> phone = v.filter { it.isDigit() || it == '+' || it == ' ' || it == '-' }.take(20) },
+                onValueChange = { v -> phone = cleanPhone(v) },
                 label = { Text(s.mobile) },
                 placeholder = { Text("03XX XXXXXXX") },
                 singleLine = true,
@@ -196,7 +203,7 @@ fun KhataFormScreen(
                 ) {
                     OutlinedTextField(
                         value = openingText,
-                        onValueChange = { v -> openingText = v.filter { it.isDigit() }.take(11).trimStart('0') },
+                        onValueChange = { v -> openingText = Calc.digitsOnly(v).take(11).trimStart('0') },
                         label = { Text(s.openingOptional) },
                         prefix = { Text("$cur ") },
                         singleLine = true,

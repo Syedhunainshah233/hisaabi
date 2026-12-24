@@ -231,12 +231,12 @@ fun KhataScreen(
                     }
                 }
             }
-            BannerAd(vm.prefs, Modifier.padding(top = 8.dp))
             }
         },
         bottomBar = {
             Surface(color = MaterialTheme.colorScheme.surface, shadowElevation = 8.dp) {
                 Column(Modifier.navigationBarsPadding()) {
+                BannerAd(vm.prefs)
                 Row(
                     Modifier
                         .fillMaxWidth()
@@ -279,17 +279,34 @@ fun KhataScreen(
                     )
                 }
             }
-            itemsIndexed(txns, key = { _, t -> t.id }) { index, t ->
-                Box(Modifier.animateItem()) {
-                    StaggerIn(index) {
-                        TxnRow(
-                            t = t,
-                            first = index == 0,
-                            last = index == txns.lastIndex,
-                            onClick = { onEntry(t.gave, t.id) },
-                        )
+            // Entries grouped by day, newest first, each day with its own heading.
+            var shownSoFar = 0
+            txns.groupBy { Fmt.zdt(it.date).toLocalDate() }.forEach { (day, list) ->
+                item(key = "day_$day") {
+                    Text(
+                        Fmt.dayLabel(list.first().date, s),
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = FontWeight.SemiBold,
+                        color = ext.muted,
+                        modifier = Modifier
+                            .animateItem()
+                            .padding(start = 32.dp, end = 32.dp, top = 14.dp, bottom = 6.dp),
+                    )
+                }
+                val start = shownSoFar
+                itemsIndexed(list, key = { _, t -> t.id }) { i, t ->
+                    Box(Modifier.animateItem()) {
+                        StaggerIn(start + i) {
+                            TxnRow(
+                                t = t,
+                                first = i == 0,
+                                last = i == list.lastIndex,
+                                onClick = { onEntry(t.gave, t.id) },
+                            )
+                        }
                     }
                 }
+                shownSoFar += list.size
             }
         }
     }
@@ -386,24 +403,30 @@ private fun TxnRow(t: Txn, first: Boolean, last: Boolean, onClick: () -> Unit) {
                         Spacer(Modifier.width(4.dp))
                     }
                     Text(
-                        Fmt.dateTimeShort(t.date), fontSize = 12.sp, color = ext.muted,
+                        Fmt.time(t.date), fontSize = 12.sp, color = ext.muted,
                         maxLines = 1, overflow = TextOverflow.Ellipsis,
                     )
                 }
+            }
+            // Big amounts (crores) get a smaller font so they fit the column instead of being cut.
+            val amountSize = when (Fmt.number(t.amount).length) {
+                in 0..8 -> 15.sp
+                in 9..10 -> 13.sp
+                else -> 11.sp
             }
             Text(
                 if (t.gave) Fmt.number(t.amount) else "",
                 modifier = Modifier.width(80.dp),
                 textAlign = TextAlign.End,
                 maxLines = 1,
-                color = ext.red, fontSize = 15.sp, fontWeight = FontWeight.SemiBold,
+                color = ext.red, fontSize = amountSize, fontWeight = FontWeight.SemiBold,
             )
             Text(
                 if (!t.gave) Fmt.number(t.amount) else "",
                 modifier = Modifier.width(76.dp),
                 textAlign = TextAlign.End,
                 maxLines = 1,
-                color = ext.green, fontSize = 15.sp, fontWeight = FontWeight.SemiBold,
+                color = ext.green, fontSize = amountSize, fontWeight = FontWeight.SemiBold,
             )
         }
         if (!last) HorizontalDivider(color = ext.divider)

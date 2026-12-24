@@ -27,6 +27,15 @@ object Fmt {
 
     fun number(value: Long): String = nf.format(value)
 
+    fun time(ms: Long): String = zdt(ms).format(timeF)
+
+    /** "Today", "Yesterday" or "12 Dec 2026" — used as a heading over a day's entries. */
+    fun dayLabel(ms: Long, s: Str): String = when (zdt(ms).toLocalDate()) {
+        LocalDate.now() -> s.today
+        LocalDate.now().minusDays(1) -> s.yesterday
+        else -> date(ms)
+    }
+
     fun zdt(ms: Long): ZonedDateTime = Instant.ofEpochMilli(ms).atZone(ZoneId.systemDefault())
 
     fun date(ms: Long): String = zdt(ms).format(dateF)

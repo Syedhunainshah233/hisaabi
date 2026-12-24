@@ -27,10 +27,10 @@ object Calc {
                 '*', 'x', 'X' -> TIMES
                 '/' -> DIVIDE
                 '−' -> MINUS
-                else -> raw
+                else -> asciiDigit(raw)
             }
             when {
-                c.isDigit() -> {
+                c in '0'..'9' -> {
                     // No leading zeros inside a number ("007" -> "7").
                     val start = sb.indexOfLast { it in OPS } + 1
                     if (c == '0' && sb.length == start) continue
@@ -45,6 +45,20 @@ object Calc {
         return sb.toString().take(MAX_LEN)
     }
 
+    /**
+     * Urdu/Arabic/Persian keyboards type digits like ۱۲۳ or ١٢٣. Turn every digit into 0-9 so
+     * the amount is read correctly (other digits made Double parsing crash).
+     */
+    fun asciiDigit(c: Char): Char {
+        if (c in '0'..'9') return c
+        val d = Character.digit(c, 10)
+        return if (d >= 0) '0' + d else c
+    }
+
+    /** Only the digits of [text], as 0-9 (any keyboard). */
+    fun digitsOnly(text: String): String =
+        text.map { asciiDigit(it) }.filter { it in '0'..'9' }.joinToString("")
+
     /** Adds one key (digit or operator) to the expression. */
     fun press(text: String, key: Char): String = clean(text + key)
 
@@ -57,7 +71,7 @@ object Calc {
         val num = StringBuilder()
         for (c in e) {
             when {
-                c.isDigit() -> num.append(c)
+                c in '0'..'9' -> num.append(c)
                 c in OPS -> {
                     if (num.isEmpty()) return null
                     nums += num.toString().toDouble(); num.clear(); ops += c

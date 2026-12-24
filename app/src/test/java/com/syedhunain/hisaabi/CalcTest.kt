@@ -33,4 +33,24 @@ class CalcTest {
         assertEquals("12", Calc.clean("+012"))
         assertEquals("100+5", Calc.press("100", '+') + "5")
     }
+
+    /** Urdu / Arabic keyboards type ۱۲۳ / ١٢٣. These used to crash the amount field. */
+    @Test
+    fun otherKeyboardDigits() {
+        assertEquals("1250", Calc.clean("۱۲۵۰"))
+        assertEquals(1250L, Calc.eval(Calc.clean("۱۲۵۰")))
+        assertEquals(750L, Calc.eval(Calc.clean("٥٠٠+٢٥٠")))
+        assertEquals("1234", Calc.digitsOnly("۱۲۳۴"))
+        assertEquals("03001234567", Calc.digitsOnly("0300-123 4567"))
+    }
+
+    @Test
+    fun whatsappNumbers() {
+        assertEquals("923001234567", com.syedhunain.hisaabi.util.Share.international("03001234567"))
+        assertEquals("923001234567", com.syedhunain.hisaabi.util.Share.international("+92 300 1234567"))
+        assertEquals("923001234567", com.syedhunain.hisaabi.util.Share.international("00923001234567"))
+        assertEquals("923001234567", com.syedhunain.hisaabi.util.Share.international("3001234567"))
+        assertEquals("971501234567", com.syedhunain.hisaabi.util.Share.international("00971501234567"))
+        assertNull(com.syedhunain.hisaabi.util.Share.international("123"))
+    }
 }

@@ -62,7 +62,9 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.VisualTransformation
@@ -331,6 +333,8 @@ fun CashFormScreen(
             }
         }
 
+        BannerAd(vm.prefs, Modifier.padding(top = 4.dp))
+
 
         Column(
             Modifier
@@ -359,9 +363,10 @@ fun CashFormScreen(
                     Text(cur, fontSize = 24.sp, fontWeight = FontWeight.SemiBold, color = ext.muted)
                     Spacer(Modifier.width(8.dp))
                     BasicTextField(
-                        value = amountText,
+                        // Cursor always at the end, so a + − × ÷ key never splits a number.
+                        value = TextFieldValue(amountText, TextRange(amountText.length)),
                         onValueChange = { v ->
-                            val c = Calc.clean(v)
+                            val c = Calc.clean(v.text)
                             amountText = if (Calc.hasOp(c)) c else c.take(11)
                             showError = false
                         },

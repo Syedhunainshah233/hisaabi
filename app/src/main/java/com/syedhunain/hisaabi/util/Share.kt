@@ -28,12 +28,12 @@ object Share {
     }
 
     fun dial(ctx: Context, phone: String, s: Str) {
-        start(ctx, Intent(Intent.ACTION_DIAL, Uri.parse("tel:" + phone.filter { it.isDigit() || it == '+' })), s)
+        start(ctx, Intent(Intent.ACTION_DIAL, Uri.parse("tel:" + phone.map { Calc.asciiDigit(it) }.filter { it in '0'..'9' || it == '+' }.joinToString(""))), s)
     }
 
-    /** Turns 03001234567 / +923001234567 / 3001234567 into 923001234567 for WhatsApp. */
+    /** Turns 03001234567 / +923001234567 / 00923001234567 / 3001234567 into 923001234567 for WhatsApp. */
     fun international(phone: String): String? {
-        val d = phone.filter { it.isDigit() }
+        val d = Calc.digitsOnly(phone).let { if (it.startsWith("00")) it.drop(2) else it }
         return when {
             d.startsWith("92") && d.length >= 12 -> d
             d.startsWith("0") && d.length == 11 -> "92" + d.drop(1)

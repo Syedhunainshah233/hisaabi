@@ -13,6 +13,7 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -25,6 +26,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.core.view.WindowCompat
 import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.lifecycleScope
@@ -160,16 +162,6 @@ fun App(vm: AppViewModel) {
     }
 
     val ctx = LocalContext.current
-    if (locked) {
-        val act = ctx.findActivity() as? FragmentActivity
-        val str = LocalStr.current
-        val bio: (() -> Unit)? =
-            if (vm.prefs.biometric && act != null && Bio.available(ctx)) {
-                { Bio.prompt(act, str) { vm.unlocked = true } }
-            } else null
-        LockScreen(check = { vm.prefs.checkPin(it) }, onUnlocked = { vm.unlocked = true }, onBio = bio)
-        return
-    }
     if (welcome) {
         WelcomeScreen(vm)
         return
@@ -221,8 +213,11 @@ fun App(vm: AppViewModel) {
         }
     }
 
+    Box(Modifier.fillMaxSize()) {
     AnimatedContent(
         targetState = current to depth,
+        // While locked, hide the screen underneath from TalkBack too.
+        modifier = if (locked) Modifier.clearAndSetSemantics { } else Modifier,
         transitionSpec = {
             val from = initialState.second
             val to = targetState.second
@@ -301,5 +296,20 @@ fun App(vm: AppViewModel) {
                 },
             )
         }
+    }
+
+    // PIN lock drawn on top of the open screen (not instead of it), so a half-filled entry or a
+    // photo being taken is still there after unlocking.
+    if (locked) {
+        val act = ctx.findActivity() as? FragmentActivity
+        val str = LocalStr.current
+        val bio: (() -> Unit)? =
+            if (vm.prefs.biometric && act != null && Bio.available(ctx)) {
+                { Bio.prompt(act, str) { vm.unlocked = true } }
+            } else null
+        // Back on the lock screen leaves the app instead of moving the screens underneath.
+        BackHandler { act?.moveTaskToBack(true) }
+        LockScreen(check = { vm.prefs.checkPin(it) }, onUnlocked = { vm.unlocked = true }, onBio = bio)
+    }
     }
 }

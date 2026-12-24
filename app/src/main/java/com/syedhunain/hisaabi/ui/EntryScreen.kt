@@ -55,6 +55,8 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
@@ -75,7 +77,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.input.VisualTransformation
+import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
@@ -129,6 +133,20 @@ fun EntryScreen(
     var showDuePicker by remember { mutableStateOf(false) }
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
+    // Photos copied in while this form is open. Any that are not kept by the saved entry are
+    // deleted when the form closes, so unsaved photos don't pile up on the phone.
+    val imported = rememberSaveable { mutableListOf<String>() }
+    var keptPhoto by rememberSaveable { mutableStateOf<String?>(null) }
+    val currentKept by rememberUpdatedState(keptPhoto)
+    DisposableEffect(Unit) {
+        onDispose {
+            // Not on rotation / theme change: the form comes straight back with the photo.
+            if (ctx.findActivity()?.isChangingConfigurations != true) {
+                val keep = currentKept
+                imported.filter { it != keep }.forEach { Photos.delete(ctx, it) }
+            }
+        }
+    }
 
     LaunchedEffect(existing) {
         if (!loaded && existing != null) {
@@ -146,13 +164,13 @@ fun EntryScreen(
     val pickPhoto = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
         if (uri != null) scope.launch {
             val name = withContext(Dispatchers.IO) { Photos.importFrom(ctx, uri) }
-            if (name != null) photo = name else toast(ctx, s.photoFailed)
+            if (name != null) { photo = name; imported += name } else toast(ctx, s.photoFailed)
         }
     }
     val takePhoto = rememberLauncherForActivityResult(ActivityResultContracts.TakePicture()) { ok ->
         if (ok) scope.launch {
             val name = withContext(Dispatchers.IO) { Photos.importCamera(ctx) }
-            if (name != null) photo = name else toast(ctx, s.photoFailed)
+            if (name != null) { photo = name; imported += name } else toast(ctx, s.photoFailed)
         }
     }
 
@@ -258,6 +276,7 @@ fun EntryScreen(
                 }
             }
 
+            BannerAd(vm.prefs, Modifier.padding(top = 4.dp))
 
             Column(
                 Modifier
@@ -287,9 +306,10 @@ fun EntryScreen(
                         Text(cur, fontSize = 24.sp, fontWeight = FontWeight.SemiBold, color = ext.muted)
                         Spacer(Modifier.width(8.dp))
                         BasicTextField(
-                            value = amountText,
+                            // Cursor always at the end, so a + − × ÷ key never splits a number.
+                            value = TextFieldValue(amountText, TextRange(amountText.length)),
                             onValueChange = { v ->
-                                val c = Calc.clean(v)
+                                val c = Calc.clean(v.text)
                                 amountText = if (Calc.hasOp(c)) c else c.take(11)
                                 showError = false
                             },
@@ -464,6 +484,7 @@ fun EntryScreen(
                         } else if (!saved) {
                             focusManager.clearFocus()
                             keyboard?.hide()
+                            keptPhoto = photo
                             vm.saveTxn(existing, khataId, amount, gave, note, date, photo)
                             if (dueTouched && due != item.khata.dueDate) vm.setDue(khataId, due)
                             saved = true

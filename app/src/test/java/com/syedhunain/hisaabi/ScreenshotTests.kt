@@ -218,9 +218,20 @@ class PhoneScreens : ShotsBase() {
         shot("B_dark_14_settings_signed_in")
         click(s.tabKhatay)
 
+        // Lock while an entry is half filled: after the PIN the typed amount must still be there.
+        click("Ahmed Raza")
+        click(s.gave)
+        rule.onAllNodes(hasSetTextAction())[0].performTextInput("777")
         ui { vm.prefs.setPin("1234"); vm.unlocked = false }
         shot("B_dark_13_pin_lock")
-        ui { vm.unlocked = true; vm.prefs.setPin(null); vm.prefs.updateDark(false) }
+        listOf("1", "2", "3", "4").forEach { click(it) }
+        rule.waitForIdle()
+        check(rule.onAllNodesWithText("777", substring = true).fetchSemanticsNodes().isNotEmpty()) {
+            "Entry was lost after unlocking"
+        }
+        shot("B_dark_13b_entry_kept_after_unlock")
+        back(); back()
+        ui { vm.prefs.setPin(null); vm.prefs.updateDark(false) }
         rule.waitForIdle()
         shot("A_light_13_back_home")
     }
